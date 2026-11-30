@@ -13,7 +13,8 @@ const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 const BOT_NAMES = ['Bot Mechón', 'Bot Memorista', 'Bot Ayudante', 'Bot Magíster', 'Bot Carretero', 'Bot Senior'];
 const IDLE_MAX_MS = 25000;   // máximo que un bot espera a que los demás terminen de ver las tarjetas
 const BOT_DELAY_MS = +process.env.BOT_DELAY_MS || 2200;
-const DISCONNECTED_MS = 20000; // un humano desconectado juega en automático tras este tiempo
+const DISCONNECTED_MS = 20000; // un humano desconectado pasa a jugar como bot tras este tiempo
+const LEFT_BOT_MS = 900;        // el bot que reemplaza a quien se fue juega más rápido
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -34,6 +35,11 @@ const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(
 const pidOf = i => 'p' + i;
 const seatOfPid = (room, pid) => room.seats[+pid.slice(1)];
 
+// Las fotos de perfil viajan aparte (solo cuando cambian), para no inflar cada mensaje de estado
+function sendFotos(room, only) {
+  const fotos = room.seats.map(x => x.foto || null);
+  room.seats.forEach(x => { if (x.ws && (!only || x.ws === only)) send(x.ws, { t: 'fotos', fotos }); });
+}
 function broadcast(room) {
   room.lastActive = Date.now();
   const s = room.state;
@@ -67,17 +73,23 @@ function schedule(room) {
   const s = room.state; if (!s || s.phase === 'end' || !s.pending) return;
   const p = s.players[s.turn]; const seat = seatOfPid(room, p.id);
   const auto = () => { if (room.state === s) act(room, G.botAction(s)); };
-  if (seat.bot) {
+  const away = !seat.bot && !seat.ws;
+  if (away && Date.now() - (seat.goneAt || 0) < DISCONNECTED_MS) { // margen para reconectarse
+    room.turnT = setTimeout(() => { if (room.state === s) schedule(room); }, DISCONNECTED_MS - (Date.now() - (seat.goneAt || 0)) + 50);
+    return;
+  }
+  if (seat.bot || away) {
+    const delay = seat.left || away ? LEFT_BOT_MS : BOT_DELAY_MS;
     room.waitSince = Date.now();
     const tryBot = () => {
       if (room.state !== s) return;
-      if (allIdle(room) || Date.now() - room.waitSince > IDLE_MAX_MS) room.botT = setTimeout(auto, BOT_DELAY_MS);
+      if (allIdle(room) || Date.now() - room.waitSince > IDLE_MAX_MS) room.botT = setTimeout(auto, delay);
       else room.botT = setTimeout(tryBot, 500);
     };
     tryBot();
     return;
   }
-  const ms = !seat.ws ? DISCONNECTED_MS : room.timer ? (s.timer || 120) * 1000 : 0;
+  const ms = room.timer ? (s.timer || 120) * 1000 : 0;
   if (ms) { room.deadline = Date.now() + ms; room.turnT = setTimeout(auto, ms); }
 }
 
@@ -103,6 +115,7 @@ wss.on('connection', ws => {
       room = r; seatI = r.seats.length - 1;
       send(ws, { t: 'joined', code: r.code, token: r.seats[seatI].token });
       send(ws, { t: 'chatlog', list: r.chat });
+      sendFotos(r, ws);
       return broadcast(r);
     }
     if (m.t === 'rejoin') {
@@ -113,6 +126,7 @@ wss.on('connection', ws => {
       r.seats[i].ws = ws; r.seats[i].idle = 0; room = r; seatI = i;
       send(ws, { t: 'joined', code: r.code, token: m.token });
       send(ws, { t: 'chatlog', list: r.chat || [] });
+      sendFotos(r, ws);
       if (r.state) schedule(r);
       return broadcast(r);
     }
@@ -132,7 +146,9 @@ wss.on('connection', ws => {
       case 'look':
         if (!room.state && room.seats[seatI]) {
           const nm = String(m.name || '').trim().slice(0, 16); if (nm) room.seats[seatI].name = nm;
-          if (G.TOKENS.includes(m.token)) room.seats[seatI].look = m.token;
+          if (G.TOKENS.includes(m.token) || m.token === 'foto') room.seats[seatI].look = m.token;
+          if (typeof m.foto === 'string' && /^data:image\/(webp|jpeg|png);base64,/.test(m.foto) && m.foto.length < 40000) { room.seats[seatI].foto = m.foto; sendFotos(room); }
+          if (m.token !== 'foto' && m.foto === null) { room.seats[seatI].foto = null; sendFotos(room); }
           broadcast(room);
         }
         break;
@@ -175,14 +191,18 @@ wss.on('connection', ws => {
       case 'idle': room.seats[seatI] && (room.seats[seatI].idle = Math.max(room.seats[seatI].idle || 0, +m.seq || 0)); break;
       case 'leave':
         if (!room.state) { room.seats.splice(seatI, 1); if (!room.seats.some(x => !x.bot)) rooms.delete(room.code); else broadcast(room); }
-        else { room.seats[seatI].ws = null; schedule(room); broadcast(room); }
+        else { // se fue en plena partida: lo reemplaza un bot rápido
+          const st = room.seats[seatI]; st.ws = null; st.bot = true; st.left = true;
+          const pl = room.state.players.find(q => q.id === pidOf(seatI)); if (pl) { pl.bot = true; if (!/🤖/.test(pl.name)) pl.name = (pl.name + ' 🤖').slice(0, 20); }
+          schedule(room); broadcast(room);
+        }
         room = null; seatI = -1;
         break;
     }
   });
   ws.on('close', () => {
     if (!room || !room.seats[seatI] || room.seats[seatI].ws !== ws) return;
-    room.seats[seatI].ws = null;
+    room.seats[seatI].ws = null; room.seats[seatI].goneAt = Date.now();
     if (room.state) schedule(room);
     broadcast(room);
   });

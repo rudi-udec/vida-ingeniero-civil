@@ -24,11 +24,11 @@ const CFG = {
   ayudantePago: 300, ayudanteMinK: 8,
   pareja: -150, mascota: -80, hermanos: 200,
   carta: 150,
-  mechon: { plata: 500, k: 1 }, compTurno: 700,
+  mechon: { plata: 500, k: 1 }, compTurno: 1100,
   suerte: 150,
   sueldoMult: 2, nivelSueldo: [1, 1.4, 1.8], magister: 300, contacto: 100,
   ascenso: [6, 7],
-  plataPorPunto: 830, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
+  plataPorPunto: 680, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
   liderPlata: 150,
   conv: { m: 300, k: 2 },
   rondasFinales: 3,
@@ -360,7 +360,7 @@ function newGame({ players, seed, timer }) {
   const s = {
     v: 2, gid: (seed >>> 0) || 1, rng: (seed >>> 0) || 1, turn: 0, round: 0, phase: 'order', timer: timer ?? 120,
     players: players.map((p, i) => ({
-      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) ? p.token : 'casco',
+      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) || p.token === 'foto' ? p.token : 'casco',
       pos: BOARD.start, m: CFG.plataInicial, k: 0, v: 0, c: 0, crown: false, lucky: null,
       via: null, fin: null, becaLost: false, ayudante: false, passed: {}, fails: {},
       mencion: null, titulo: null, guia: null, pega: null, nivel: 0,
@@ -458,10 +458,14 @@ function continueTurn(s, p) {
         fx(s, { kind: 'card', pid: p.id, title: 'Trabajando en la ' + (p.titulo === 'magister' ? 'tesis' : 'memoria'), text: st.wait > 0 ? `Te quedan ${st.wait} turno${st.wait > 1 ? 's' : ''} antes de defender.` : 'El próximo turno defiendes.', eff: '+1 Conocimiento' });
         return endTurn(s);
       }
-      s.pending = { kind: 'spin', reason: st.kind, label: st.kind === 'filtro' ? `Rendir ${NODE(st.node).name}` : st.kind === 'ascenso' ? 'Girar por el ascenso' : 'Girar por la defensa', ctx: {} };
+      s.pending = { kind: 'spin', reason: st.kind, label: st.kind === 'filtro' ? `Rendir ${NODE(st.node).name}` : st.kind === 'ascenso' ? 'Girar por el ascenso' : 'Girar por la defensa', ctx: st.kind === 'filtro' ? { retry: true } : {} };
+      if (st.kind === 'filtro') {
+        const node = NODE(st.node), u = umbralFiltro(s, p, node);
+        fx(s, { kind: 'card', pid: p.id, title: `Vuelves a rendir ${node.name}`, text: `Intento n.º ${(p.fails[node.id] || 0) + 1}. Si apruebas, avanzas solo la mitad de lo que saques en la ruleta (hacia abajo).`, need: u.need, mods: u.mods, wait: true });
+      }
       return;
     }
-    s.pending = { kind: 'spin', reason: 'move', label: 'Girar la ruleta' };
+    s.pending = { kind: 'spin', reason: 'move', label: 'Girar la ruleta', pre: true };
     return;
   }
 }
@@ -535,6 +539,62 @@ function effText(e) {
   return parts.join(', ') || 'Sin efecto';
 }
 
+// ---------- Acciones antes de girar (decisiones en vez de puro azar) ----------
+// Una por turno: estudiar (no giras), comprar algo en la tienda o interactuar con otro jugador (después giras igual)
+const TIENDA = {
+  curso: { name: 'Curso online', icon: '💻', cost: 500, e: { k: 1 }, desc: '+1 📚' },
+  carrete: { name: 'Carrete en la casa', icon: '🍻', cost: 400, e: { v: 2, k: -1 }, desc: '+2 🎉 −1 📚' },
+  lata: { name: 'Lata energética', icon: '⚡', cost: 100, e: { k: 1, v: -1 }, desc: '+1 📚 −1 🎉' },
+  libro: { name: 'Libro usado', icon: '📘', cost: 250, azar: true, desc: 'Gira: 6+ te da +2 📚 · si no, venía mal subrayado' },
+  rifa: { name: 'Rifa del CEE', icon: '🎟️', cost: 100, azar: true, desc: 'Gira: 10 gana $2.000.000 · 8-9 gana $300.000' },
+  regalo: { name: 'Regalo a un compañero', icon: '🎁', cost: 300, target: true, desc: '+1 🎉 para ti y para quien elijas' },
+};
+const SOCIAL = {
+  apuntes: { name: 'Pasar apuntes', icon: '📒', tipo: 'ayudar', desc: 'El otro +1 📚 · tú +1 🎉' },
+  carrete: { name: 'Invitar a carretear', icon: '🎉', tipo: 'mixto', desc: 'Ambos +1 🎉 y el otro −1 📚 · gira: 9+ se pasó la mano, ambos −$200.000' },
+  copiar: { name: 'Copiarle en el certamen', icon: '👀', tipo: 'perjudicar', desc: 'Gira: 5+ tú +1 📚 y el otro −1 🎉 · si no, te pillan: −2 📚' },
+  calcu: { name: 'Esconderle la calculadora', icon: '🧮', tipo: 'perjudicar', desc: 'Gira: 6+ el otro pierde su próximo turno · si no, te pillan: −2 🎉 y −$200.000' },
+};
+const rivales = (s, p) => s.players.filter(o => o !== p && !o.finished);
+function canPre(s, p) { const P = s.pending; return !!(P && P.kind === 'spin' && P.reason === 'move' && P.pre && s.phase === 'play' && !p.finished); }
+function doPre(s, p, a) {
+  const P = s.pending, d10 = () => 1 + Math.floor(rngNext(s) * 10);
+  if (a.what === 'estudiar') {
+    if (p.estudio === s.round - 1) return false; // no dos turnos seguidos
+    const n = d10(); const e = n >= 7 ? { k: 3 } : n <= 2 ? { k: 1, v: -1 } : { k: 2 };
+    p.estudio = s.round;
+    apply(s, p, e, 'estudiar');
+    log(s, `${p.name} se quedó estudiando en vez de girar.`, p.id);
+    fx(s, { kind: 'card', pid: p.id, title: '📖 Te quedaste estudiando', dice: n, text: n >= 7 ? `Sacaste ${n}: ¡estudio productivo! Hoy no avanzas.` : n <= 2 ? `Sacaste ${n}: te encerraste todo el día y no viste a nadie. Hoy no avanzas.` : `Sacaste ${n}: avanzaste materia. Hoy no avanzas en el tablero.` });
+    endTurn(s); return true;
+  }
+  if (a.what === 'tienda') {
+    const it = TIENDA[a.id]; if (!it || p.m < it.cost) return false;
+    const o = it.target ? rivales(s, p).find(x => x.id === a.target) : null; if (it.target && !o) return false;
+    apply(s, p, { m: -it.cost }, it.name);
+    let text = `Compraste: ${it.name}.`, n = null;
+    if (it.e) apply(s, p, it.e, it.name);
+    if (a.id === 'libro') { n = d10(); if (n >= 6) { apply(s, p, { k: 2 }, 'libro'); text += ` Sacaste ${n}: ¡estaba buenísimo!`; } else text += ` Sacaste ${n}: venía todo mal subrayado.`; }
+    if (a.id === 'rifa') { n = d10(); if (n === 10) { apply(s, p, { m: 2000 }, 'rifa'); text += ` Sacaste ${n}: ¡ganaste el premio mayor!`; } else if (n >= 8) { apply(s, p, { m: 300 }, 'rifa'); text += ` Sacaste ${n}: premio de consuelo.`; } else text += ` Sacaste ${n}: nada esta vez.`; }
+    if (o) { apply(s, p, { v: 1 }, 'regalo'); apply(s, o, { v: 1 }, `regalo de ${p.name}`); text += ` Se lo diste a ${o.name}.`; }
+    log(s, `${p.name} compró ${it.name}${o ? ' para ' + o.name : ''}.`, p.id);
+    fx(s, { kind: 'card', pid: p.id, title: `${it.icon} Tienda`, text, dice: n });
+    P.pre = false; return true;
+  }
+  if (a.what === 'social') {
+    const it = SOCIAL[a.id], o = rivales(s, p).find(x => x.id === a.target); if (!it || !o) return false;
+    let text = '', n = null;
+    if (a.id === 'apuntes') { apply(s, o, { k: 1 }, `apuntes de ${p.name}`); apply(s, p, { v: 1 }, 'buena onda'); text = `Le pasaste tus apuntes a ${o.name}.`; }
+    if (a.id === 'carrete') { apply(s, p, { v: 1 }, 'carrete'); apply(s, o, { v: 1, k: -1 }, `carrete con ${p.name}`); n = d10(); if (n >= 9) { apply(s, p, { m: -200 }, 'se pasó la mano'); apply(s, o, { m: -200 }, 'se pasó la mano'); text = `Salieron con ${o.name}. Sacaste ${n}: se les pasó la mano y gastaron de más.`; } else text = `Salieron con ${o.name}. Sacaste ${n}: buena noche.`; }
+    if (a.id === 'copiar') { n = d10(); if (n >= 5) { apply(s, p, { k: 1 }, 'copia'); apply(s, o, { v: -1 }, `${p.name} le copió`); text = `Sacaste ${n}: le copiaste a ${o.name} y no te pillaron. ${o.name} quedó picado.`; } else { apply(s, p, { k: -2 }, 'te pillaron copiando'); text = `Sacaste ${n}: ¡te pillaron copiándole a ${o.name}!`; } }
+    if (a.id === 'calcu') { n = d10(); if (n >= 6) { o.skip = (o.skip || 0) + 1; text = `Sacaste ${n}: le escondiste la calculadora a ${o.name}. Pierde su próximo turno buscándola.`; } else { apply(s, p, { v: -2, m: -200 }, 'te pillaron'); text = `Sacaste ${n}: ${o.name} te pilló con su calculadora. Quedaste mal con todos.`; } }
+    log(s, `${p.name} → ${o.name}: ${it.name}.`, p.id);
+    fx(s, { kind: 'card', pid: p.id, title: `${it.icon} ${it.name}`, text, dice: n, target: o.id });
+    P.pre = false; return true;
+  }
+  return false;
+}
+
 // ---------- Acciones ----------
 function reduce(s0, a) {
   const s = structuredClone(s0);
@@ -542,7 +602,8 @@ function reduce(s0, a) {
   if (!['play', 'order'].includes(s.phase) || !s.pending) return s0;
   const p = cur(s);
   if (a.pid && a.pid !== p.id) return s0;
-  if (a.type === 'spin' && s.pending.kind === 'spin') doSpin(s, p);
+  if (a.type === 'pre' && canPre(s, p)) { if (!doPre(s, p, a)) return s0; }
+  else if (a.type === 'spin' && s.pending.kind === 'spin') doSpin(s, p);
   else if (a.type === 'choose' && s.pending.kind === 'choice' && s.pending.options.some(o => o.id === a.value)) doChoose(s, p, a.value);
   else return s0;
   if (s.acc.length) fx(s, { kind: 'income', silent: true }); // cambios sin tarjeta: se muestran flotando
@@ -570,7 +631,7 @@ function doSpin(s, p) {
       s.players.sort((a, b) => b.lucky - a.lucky);
       s.phase = 'play'; s.turn = 0; s.round = 1;
       // Compensación por partir después: el primero tiene ventaja de tempo
-      s.players.forEach((o, i) => { if (i) apply(s, o, { m: CFG.compTurno * i }, 'compensación por partir ' + (i + 1) + '.º'); });
+      s.players.forEach((o, i) => { if (i) apply(s, o, { m: CFG.compTurno * i, k: 1, v: 1 }, 'compensación por partir ' + (i + 1) + '.º'); });
       fx(s, { kind: 'card', pid: s.players[0].id, title: 'Orden de juego', text: s.players.map((o, i) => `${i + 1}. ${o.name} (número ${o.lucky})`).join(' · '), eff: `Cuando otro jugador saque tu número, ganas ${fmt(CFG.suerte)}. Los que parten después reciben ${fmt(CFG.compTurno)} por cada puesto de diferencia.` });
       log(s, 'Orden: ' + s.players.map(o => o.name).join(', ') + '.');
       beginTurn(s);
@@ -592,7 +653,7 @@ function doSpin(s, p) {
     return ask(s, 'fin', { noBeca: true });
   }
   if (P.reason === 'tarea') return tareaSpin(s, p, n);
-  if (P.reason === 'filtro') return rendir(s, p, n, (P.ctx && P.ctx.carry) || 0);
+  if (P.reason === 'filtro') return rendir(s, p, n, P.ctx && P.ctx.retry ? Math.floor(n / 2) : (P.ctx && P.ctx.carry) || 0, P.ctx && P.ctx.retry);
   if (P.reason === 'ascenso') {
     const node = NODE(p.stuck.node); const need = needAscenso(s, p, node);
     if (n >= need) {
@@ -763,7 +824,7 @@ function umbralFiltro(s, p, n) {
   let need = CFG.umbral[n.dif]; const mods = [{ i: '🎯', v: need, l: `Base (dificultad ${n.dif})` }];
   const add = (i, v, l) => { need += v; mods.push({ i, v, l }); };
   const ch = p.cambio && p.cambio[n.id];
-  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], ch.by === 'profe' ? `Cambio de profe: ahora lo dicta ${ch.prof}` : `Cambio de malla (ahora dificultad ${ch.dif})`);
+  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], `Cambio de profe: ahora lo dicta ${ch.prof} (exigencia ${ch.dif})`);
   const b = bono(p); if (b) add('📚', -b, 'Bono por Conocimiento');
   const bv = bonoVS(p); if (bv) add('🎉', -bv, 'Grupo de estudio (Vida Social)');
   if (p.fin === 'trabajando' && estudiando(p)) add('💼', 1, 'Estudias trabajando');
@@ -789,7 +850,7 @@ function nota(n, need) {
   const v = n >= need ? 4 + (need >= 10 ? 3 : (n - need) / (10 - need) * 3) : 1 + (n - 1) / (need - 1) * 2.9;
   return v.toFixed(1).replace('.', ',');
 }
-function rendir(s, p, n, carry) {
+function rendir(s, p, n, carry, retry) {
   const node = NODE(p.stuck.node); const u = umbralFiltro(s, p, node);
   if ((p.fails[node.id] || 0) >= 2) apply(s, p, { m: -CFG.carta, v: -1 }, 'carta');
   if (n >= u.need) {
@@ -797,7 +858,7 @@ function rendir(s, p, n, carry) {
     log(s, `${p.name} aprobó ${node.name} con un ${nota(n, u.need)}.`, p.id);
     apply(s, p, { v: 1 }, 'carrete post-certamen');
     if (u.helper) apply(s, u.helper, { m: 100, k: 1 }, `ayudantía a ${p.name}`);
-    fx(s, { kind: 'card', pid: p.id, title: `¡Aprobaste ${node.name}!`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)} en el certamen.` + (carry ? ` Sigues avanzando ${carry} casilla${carry > 1 ? 's' : ''}.` : ''), eff: '+1 Vida Social (carrete post-certamen)' + (u.helper ? ` · ${u.helper.name} cobra la ayudantía: +$100.000 y +1 Conocimiento` : ''), good: true });
+    fx(s, { kind: 'card', pid: p.id, title: `¡Aprobaste ${node.name}!`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)} en el certamen.` + (carry ? ` ${retry ? 'Como era repetición, avanzas la mitad' : 'Sigues avanzando'}: ${carry} casilla${carry > 1 ? 's' : ''}.` : retry ? ' Como era repetición, avanzas la mitad: 0 casillas.' : ''), eff: '+1 Vida Social (carrete post-certamen)' + (u.helper ? ` · ${u.helper.name} cobra la ayudantía: +$100.000 y +1 Conocimiento` : ''), good: true });
     if (carry) return move(s, p, carry);
   } else {
     p.fails[node.id] = (p.fails[node.id] || 0) + 1;
@@ -805,19 +866,28 @@ function rendir(s, p, n, carry) {
     const total = Object.values(p.fails).reduce((a, b) => a + b, 0);
     if (p.fin === 'beca' && !p.becaLost && (p.fails[node.id] >= CFG.becaPierde.mismo || total >= CFG.becaPierde.total)) { p.becaLost = true; extra = ' Perdiste la beca.'; }
     if (p.fails[node.id] === 2) extra += ' Quedaste en causal: desde ahora cada intento requiere carta.';
-    // Después de reprobar: 50% de que cambie el profe o la malla (más fácil o más difícil)
+    // Después de reprobar: 50% de que cambie el profe del ramo (solo entre profes del área del ramo, con su exigencia)
+    let cambio = null;
     if (rngNext(s) < CFG.cambioRamo) {
-      const L = ['baja', 'media', 'alta'], cur = (p.cambio && p.cambio[node.id] && p.cambio[node.id].dif) || node.dif, i = L.indexOf(cur);
-      const dirs = [-1, 1].filter(d => L[i + d]); const d = dirs[pickI(s, dirs.length)]; const dif = L[i + d];
-      const by = node.profe && rngNext(s) < 0.5 ? 'profe' : 'malla';
-      let prof = null;
-      if (by === 'profe') { const pool = [...new Set(Object.values(PROFES_MEN).flatMap(x => x[dif] || []))].filter(x => !(node.profe || '').includes(x)); prof = pool[pickI(s, pool.length)] || 'un profe nuevo'; }
-      (p.cambio = p.cambio || {})[node.id] = { dif, by, prof };
-      const tx = by === 'profe' ? `Cambio de profe: ahora ${node.name} lo dicta ${prof}` : 'Cambio de malla: el ramo se reformuló';
-      extra += ` 🔄 ${tx} (${d < 0 ? 'más fácil' : 'más difícil'}: ahora necesitas ${d < 0 ? '2 menos' : '2 más'}).`;
+      const curProf = (p.cambio && p.cambio[node.id] && p.cambio[node.id].prof) || node.profe;
+      const men = curProf && Object.keys(PROFES_MEN).find(m => ['alta', 'media', 'baja'].some(t => (PROFES_MEN[m][t] || []).includes(node.profe)));
+      if (men) {
+        const pool = ['alta', 'media', 'baja'].flatMap(t => (PROFES_MEN[men][t] || []).map(x => ({ prof: x, dif: t }))).filter(x => x.prof !== curProf);
+        if (pool.length) {
+          const pick = pool[pickI(s, pool.length)];
+          const before = (p.cambio && p.cambio[node.id] && p.cambio[node.id].dif) || node.dif;
+          (p.cambio = p.cambio || {})[node.id] = { dif: pick.dif, by: 'profe', prof: pick.prof };
+          cambio = { node, prof: pick.prof, dif: pick.dif, before };
+        }
+      }
     }
     log(s, `${p.name} reprobó ${node.name} con un ${nota(n, u.need)}.${extra}`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: `Reprobaste ${node.name}`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)}: no alcanzó para el 4,0.${extra}`, eff: 'Lo intentas de nuevo el próximo turno' });
+    if (cambio) {
+      const L = ['baja', 'media', 'alta'], d = L.indexOf(cambio.dif) - L.indexOf(cambio.before), u2 = umbralFiltro(s, p, node);
+      log(s, `Cambio de profe en ${node.name} para ${p.name}: ahora lo dicta ${cambio.prof} (exigencia ${cambio.dif}).`, p.id);
+      fx(s, { kind: 'card', pid: p.id, title: `🔄 Cambio de profe en ${node.name}`, cambio: { prof: cambio.prof, dif: cambio.dif, d }, text: `Para tu próximo intento el ramo lo dicta ${cambio.prof}, con exigencia ${cambio.dif}. ${d < 0 ? '¡Te salvaste: queda más fácil!' : d > 0 ? 'Mala suerte: queda más difícil.' : 'Mismo nivel de exigencia, otro estilo.'}`, need: u2.need, mods: u2.mods, wait: true });
+    }
   }
   endTurn(s);
 }
@@ -1127,8 +1197,17 @@ function score(s) {
 // ---------- Bot (dificultad media) ----------
 function botAction(s) {
   const P = s.pending; if (!P) return null; const p = cur(s);
-  if (P.kind === 'spin') return { type: 'spin', pid: p.id };
-  const o = P.options; const h = (s.seq * 2654435761 + s.rng + s.turn * 97) >>> 0; const r = () => rngNext({ rng: h });
+  const h0 = (s.seq * 2654435761 + s.rng + s.turn * 97) >>> 0, r0 = rngNext({ rng: h0 }), r1 = rngNext({ rng: h0 ^ 0x9e3779b9 });
+  if (P.kind === 'spin') {
+    if (canPre(s, p)) {
+      const riv = rivales(s, p), tg = riv.length ? riv[Math.floor(r1 * riv.length)].id : null;
+      if (r0 < 0.07 && p.estudio !== s.round - 1 && p.k < p.v) return { type: 'pre', pid: p.id, what: 'estudiar' };
+      if (r0 < 0.22) { const ok = Object.keys(TIENDA).filter(k => p.m >= TIENDA[k].cost + 300 && (!TIENDA[k].target || tg)); if (ok.length) return { type: 'pre', pid: p.id, what: 'tienda', id: ok[Math.floor(r1 * ok.length)], target: tg }; }
+      else if (r0 < 0.34 && tg) { const ks = Object.keys(SOCIAL); return { type: 'pre', pid: p.id, what: 'social', id: ks[Math.floor(r1 * ks.length)], target: tg }; }
+    }
+    return { type: 'spin', pid: p.id };
+  }
+  const o = P.options; const h = h0; const r = () => rngNext({ rng: h });
   let v;
   switch (P.choice) {
     case 'via': v = r() < 0.6 ? 'paes' : 'conv'; break;
@@ -1143,6 +1222,6 @@ function botAction(s) {
   return { type: 'choose', value: v, pid: p.id };
 }
 
-return { EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
+return { TIENDA, SOCIAL, EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
 })();
 if (typeof module !== 'undefined') module.exports = GAME;

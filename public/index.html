@@ -93,7 +93,7 @@ header.top h1 { font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; ove
 .chip { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #fff; border: 2px solid var(--tinta); white-space: nowrap; }
 .chip.warn { background: #ffb3a8; }
 .topbtn { border: 2px solid var(--tinta); background: #fff; border-radius: 10px; padding: 4px 9px; font-weight: 700; font-size: 13px; }
-.main { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: 0; min-width: 0; }
+.main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: 0; min-width: 0; }
 #boardWrap { overflow: auto; min-height: 0; background: #2b5a3a; position: relative; scroll-behavior: smooth; }
 #board { display: block; width: 100%; max-width: 660px; margin: 0 auto; }
 #panel { background: var(--papel); border-top: 3px solid var(--tinta); display: grid; gap: 8px; padding: 10px 12px 12px; max-height: 46vh; overflow: auto; }
@@ -161,6 +161,26 @@ header.top h1 { font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; ove
 .jefeRow .slot { width: 120px; height: 130px; display: grid; place-items: center; }
 .jefeRow .out { animation: outL .9s ease-in forwards; }
 @keyframes outL { to { transform: translateX(-160px) rotate(-14deg); opacity: 0; } }
+.preRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.preRow.hidden { display: none; }
+.btn.pre { padding: 7px 4px; font-size: 13.5px; box-shadow: 0 3px 0 var(--tinta); }
+.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.shopItem { display: grid; gap: 3px; justify-items: start; text-align: left; background: #fff; border: 2px solid var(--tinta); border-radius: 14px; padding: 9px 10px; box-shadow: 0 4px 0 var(--tinta); cursor: pointer; font: inherit; color: var(--tinta); }
+.shopItem:hover:not([disabled]) { background: #fff7e0; transform: translateY(-2px); }
+.shopItem[disabled] { opacity: .45; cursor: not-allowed; }
+.shopItem .ic { font-size: 28px; line-height: 1; } .shopItem b { font-size: 14.5px; } .shopItem small { color: var(--gris); font-size: 12px; line-height: 1.25; }
+.shopItem .price { font-weight: 800; color: #b2402e; font-size: 13px; } .shopItem em { font-style: normal; font-size: 11.5px; font-weight: 700; color: #6a4fb3; }
+.cambioTag { display: flex; gap: 10px; align-items: center; justify-content: center; background: #fff3cf; border: 2.5px solid var(--tinta); border-radius: 14px; padding: 8px 14px; animation: pop .35s; }
+.cambioTag .em { font-size: 34px; animation: wob .6s; } .cambioTag b { display: block; font-size: 18px; } .cambioTag small { font-weight: 700; }
+.cambioTag.ok { background: #c9f0d3; } .cambioTag.ko { background: #ffd3cc; }
+.needN.dice { background: #e7f1fb; }
+.deco { position: absolute; top: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 18px; }
+.deco .dprof { display: grid; justify-items: center; gap: 4px; animation: mjIn .5s; }
+.deco.hidden, .deco .dsay.hidden { display: none; }
+.deco .dsay { background: #fff; border: 2px solid #1d2430; border-radius: 12px; padding: 5px 8px; font-size: 12px; font-weight: 600; max-width: 150px; text-align: center; box-shadow: 0 3px 0 #1d2430; animation: pop .25s; }
+.deco .dprops { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 26px; opacity: .9; }
+.deco .dprops span { animation: ujBob 2.4s ease-in-out infinite; display: inline-block; }
+.deco .dname { font-size: 11px; font-weight: 700; color: #f5efe0; }
 .needN { font-family: 'Bowlby One', sans-serif; font-size: 30px; background: #ffc23c; border: 3px solid var(--tinta); border-radius: 14px; padding: 2px 16px; }
 .mods { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .mod { display: inline-flex; gap: 3px; align-items: center; font-weight: 800; border: 2px solid var(--tinta); border-radius: 999px; padding: 2px 10px; background: #fff; font-size: 15px; }
@@ -339,6 +359,7 @@ input[type=range] { width: 100%; accent-color: #1d2430; }
     <button class="topbtn" id="exitBtn" type="button" title="Salir de la partida" aria-label="Salir">🚪<span class="lbl"> Salir</span></button>
   </header>
   <div class="main">
+    <div id="decoL" class="deco hidden" aria-hidden="true"></div><div id="decoR" class="deco hidden" aria-hidden="true"></div>
     <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg><div id="spaceInfo" class="hidden"></div></div>
     <aside id="panel">
       <div id="evBar" class="row hidden" style="justify-content:flex-start;gap:6px"></div>
@@ -348,6 +369,11 @@ input[type=range] { width: 100%; accent-color: #1d2430; }
           <div class="who"><span class="dot" id="whoDot"></span><span id="whoName"></span></div>
           <div class="status" id="whoStatus"></div>
           <button class="btn primary" id="actionBtn" type="button">Girar la ruleta</button>
+          <div class="preRow hidden" id="preRow" role="group" aria-label="Antes de girar">
+            <button class="btn pre" type="button" data-pre="estudiar" title="Te quedas estudiando: ganas Conocimiento pero no giras">📖 Estudiar</button>
+            <button class="btn pre" type="button" data-pre="tienda" title="Compra algo con tu plata (después giras igual)">🛒 Tienda</button>
+            <button class="btn pre" type="button" data-pre="social" title="Ayuda o perjudica a otro jugador (después giras igual)">🤝 Con otros</button>
+          </div>
           <div class="status">Tiempo del turno: <span class="timer" id="timer">—</span></div>
         </div>
       </div>
@@ -400,11 +426,11 @@ const CFG = {
   ayudantePago: 300, ayudanteMinK: 8,
   pareja: -150, mascota: -80, hermanos: 200,
   carta: 150,
-  mechon: { plata: 500, k: 1 }, compTurno: 700,
+  mechon: { plata: 500, k: 1 }, compTurno: 1100,
   suerte: 150,
   sueldoMult: 2, nivelSueldo: [1, 1.4, 1.8], magister: 300, contacto: 100,
   ascenso: [6, 7],
-  plataPorPunto: 830, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
+  plataPorPunto: 680, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
   liderPlata: 150,
   conv: { m: 300, k: 2 },
   rondasFinales: 3,
@@ -736,7 +762,7 @@ function newGame({ players, seed, timer }) {
   const s = {
     v: 2, gid: (seed >>> 0) || 1, rng: (seed >>> 0) || 1, turn: 0, round: 0, phase: 'order', timer: timer ?? 120,
     players: players.map((p, i) => ({
-      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) ? p.token : 'casco',
+      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) || p.token === 'foto' ? p.token : 'casco',
       pos: BOARD.start, m: CFG.plataInicial, k: 0, v: 0, c: 0, crown: false, lucky: null,
       via: null, fin: null, becaLost: false, ayudante: false, passed: {}, fails: {},
       mencion: null, titulo: null, guia: null, pega: null, nivel: 0,
@@ -834,10 +860,14 @@ function continueTurn(s, p) {
         fx(s, { kind: 'card', pid: p.id, title: 'Trabajando en la ' + (p.titulo === 'magister' ? 'tesis' : 'memoria'), text: st.wait > 0 ? `Te quedan ${st.wait} turno${st.wait > 1 ? 's' : ''} antes de defender.` : 'El próximo turno defiendes.', eff: '+1 Conocimiento' });
         return endTurn(s);
       }
-      s.pending = { kind: 'spin', reason: st.kind, label: st.kind === 'filtro' ? `Rendir ${NODE(st.node).name}` : st.kind === 'ascenso' ? 'Girar por el ascenso' : 'Girar por la defensa', ctx: {} };
+      s.pending = { kind: 'spin', reason: st.kind, label: st.kind === 'filtro' ? `Rendir ${NODE(st.node).name}` : st.kind === 'ascenso' ? 'Girar por el ascenso' : 'Girar por la defensa', ctx: st.kind === 'filtro' ? { retry: true } : {} };
+      if (st.kind === 'filtro') {
+        const node = NODE(st.node), u = umbralFiltro(s, p, node);
+        fx(s, { kind: 'card', pid: p.id, title: `Vuelves a rendir ${node.name}`, text: `Intento n.º ${(p.fails[node.id] || 0) + 1}. Si apruebas, avanzas solo la mitad de lo que saques en la ruleta (hacia abajo).`, need: u.need, mods: u.mods, wait: true });
+      }
       return;
     }
-    s.pending = { kind: 'spin', reason: 'move', label: 'Girar la ruleta' };
+    s.pending = { kind: 'spin', reason: 'move', label: 'Girar la ruleta', pre: true };
     return;
   }
 }
@@ -911,6 +941,62 @@ function effText(e) {
   return parts.join(', ') || 'Sin efecto';
 }
 
+// ---------- Acciones antes de girar (decisiones en vez de puro azar) ----------
+// Una por turno: estudiar (no giras), comprar algo en la tienda o interactuar con otro jugador (después giras igual)
+const TIENDA = {
+  curso: { name: 'Curso online', icon: '💻', cost: 500, e: { k: 1 }, desc: '+1 📚' },
+  carrete: { name: 'Carrete en la casa', icon: '🍻', cost: 400, e: { v: 2, k: -1 }, desc: '+2 🎉 −1 📚' },
+  lata: { name: 'Lata energética', icon: '⚡', cost: 100, e: { k: 1, v: -1 }, desc: '+1 📚 −1 🎉' },
+  libro: { name: 'Libro usado', icon: '📘', cost: 250, azar: true, desc: 'Gira: 6+ te da +2 📚 · si no, venía mal subrayado' },
+  rifa: { name: 'Rifa del CEE', icon: '🎟️', cost: 100, azar: true, desc: 'Gira: 10 gana $2.000.000 · 8-9 gana $300.000' },
+  regalo: { name: 'Regalo a un compañero', icon: '🎁', cost: 300, target: true, desc: '+1 🎉 para ti y para quien elijas' },
+};
+const SOCIAL = {
+  apuntes: { name: 'Pasar apuntes', icon: '📒', tipo: 'ayudar', desc: 'El otro +1 📚 · tú +1 🎉' },
+  carrete: { name: 'Invitar a carretear', icon: '🎉', tipo: 'mixto', desc: 'Ambos +1 🎉 y el otro −1 📚 · gira: 9+ se pasó la mano, ambos −$200.000' },
+  copiar: { name: 'Copiarle en el certamen', icon: '👀', tipo: 'perjudicar', desc: 'Gira: 5+ tú +1 📚 y el otro −1 🎉 · si no, te pillan: −2 📚' },
+  calcu: { name: 'Esconderle la calculadora', icon: '🧮', tipo: 'perjudicar', desc: 'Gira: 6+ el otro pierde su próximo turno · si no, te pillan: −2 🎉 y −$200.000' },
+};
+const rivales = (s, p) => s.players.filter(o => o !== p && !o.finished);
+function canPre(s, p) { const P = s.pending; return !!(P && P.kind === 'spin' && P.reason === 'move' && P.pre && s.phase === 'play' && !p.finished); }
+function doPre(s, p, a) {
+  const P = s.pending, d10 = () => 1 + Math.floor(rngNext(s) * 10);
+  if (a.what === 'estudiar') {
+    if (p.estudio === s.round - 1) return false; // no dos turnos seguidos
+    const n = d10(); const e = n >= 7 ? { k: 3 } : n <= 2 ? { k: 1, v: -1 } : { k: 2 };
+    p.estudio = s.round;
+    apply(s, p, e, 'estudiar');
+    log(s, `${p.name} se quedó estudiando en vez de girar.`, p.id);
+    fx(s, { kind: 'card', pid: p.id, title: '📖 Te quedaste estudiando', dice: n, text: n >= 7 ? `Sacaste ${n}: ¡estudio productivo! Hoy no avanzas.` : n <= 2 ? `Sacaste ${n}: te encerraste todo el día y no viste a nadie. Hoy no avanzas.` : `Sacaste ${n}: avanzaste materia. Hoy no avanzas en el tablero.` });
+    endTurn(s); return true;
+  }
+  if (a.what === 'tienda') {
+    const it = TIENDA[a.id]; if (!it || p.m < it.cost) return false;
+    const o = it.target ? rivales(s, p).find(x => x.id === a.target) : null; if (it.target && !o) return false;
+    apply(s, p, { m: -it.cost }, it.name);
+    let text = `Compraste: ${it.name}.`, n = null;
+    if (it.e) apply(s, p, it.e, it.name);
+    if (a.id === 'libro') { n = d10(); if (n >= 6) { apply(s, p, { k: 2 }, 'libro'); text += ` Sacaste ${n}: ¡estaba buenísimo!`; } else text += ` Sacaste ${n}: venía todo mal subrayado.`; }
+    if (a.id === 'rifa') { n = d10(); if (n === 10) { apply(s, p, { m: 2000 }, 'rifa'); text += ` Sacaste ${n}: ¡ganaste el premio mayor!`; } else if (n >= 8) { apply(s, p, { m: 300 }, 'rifa'); text += ` Sacaste ${n}: premio de consuelo.`; } else text += ` Sacaste ${n}: nada esta vez.`; }
+    if (o) { apply(s, p, { v: 1 }, 'regalo'); apply(s, o, { v: 1 }, `regalo de ${p.name}`); text += ` Se lo diste a ${o.name}.`; }
+    log(s, `${p.name} compró ${it.name}${o ? ' para ' + o.name : ''}.`, p.id);
+    fx(s, { kind: 'card', pid: p.id, title: `${it.icon} Tienda`, text, dice: n });
+    P.pre = false; return true;
+  }
+  if (a.what === 'social') {
+    const it = SOCIAL[a.id], o = rivales(s, p).find(x => x.id === a.target); if (!it || !o) return false;
+    let text = '', n = null;
+    if (a.id === 'apuntes') { apply(s, o, { k: 1 }, `apuntes de ${p.name}`); apply(s, p, { v: 1 }, 'buena onda'); text = `Le pasaste tus apuntes a ${o.name}.`; }
+    if (a.id === 'carrete') { apply(s, p, { v: 1 }, 'carrete'); apply(s, o, { v: 1, k: -1 }, `carrete con ${p.name}`); n = d10(); if (n >= 9) { apply(s, p, { m: -200 }, 'se pasó la mano'); apply(s, o, { m: -200 }, 'se pasó la mano'); text = `Salieron con ${o.name}. Sacaste ${n}: se les pasó la mano y gastaron de más.`; } else text = `Salieron con ${o.name}. Sacaste ${n}: buena noche.`; }
+    if (a.id === 'copiar') { n = d10(); if (n >= 5) { apply(s, p, { k: 1 }, 'copia'); apply(s, o, { v: -1 }, `${p.name} le copió`); text = `Sacaste ${n}: le copiaste a ${o.name} y no te pillaron. ${o.name} quedó picado.`; } else { apply(s, p, { k: -2 }, 'te pillaron copiando'); text = `Sacaste ${n}: ¡te pillaron copiándole a ${o.name}!`; } }
+    if (a.id === 'calcu') { n = d10(); if (n >= 6) { o.skip = (o.skip || 0) + 1; text = `Sacaste ${n}: le escondiste la calculadora a ${o.name}. Pierde su próximo turno buscándola.`; } else { apply(s, p, { v: -2, m: -200 }, 'te pillaron'); text = `Sacaste ${n}: ${o.name} te pilló con su calculadora. Quedaste mal con todos.`; } }
+    log(s, `${p.name} → ${o.name}: ${it.name}.`, p.id);
+    fx(s, { kind: 'card', pid: p.id, title: `${it.icon} ${it.name}`, text, dice: n, target: o.id });
+    P.pre = false; return true;
+  }
+  return false;
+}
+
 // ---------- Acciones ----------
 function reduce(s0, a) {
   const s = structuredClone(s0);
@@ -918,7 +1004,8 @@ function reduce(s0, a) {
   if (!['play', 'order'].includes(s.phase) || !s.pending) return s0;
   const p = cur(s);
   if (a.pid && a.pid !== p.id) return s0;
-  if (a.type === 'spin' && s.pending.kind === 'spin') doSpin(s, p);
+  if (a.type === 'pre' && canPre(s, p)) { if (!doPre(s, p, a)) return s0; }
+  else if (a.type === 'spin' && s.pending.kind === 'spin') doSpin(s, p);
   else if (a.type === 'choose' && s.pending.kind === 'choice' && s.pending.options.some(o => o.id === a.value)) doChoose(s, p, a.value);
   else return s0;
   if (s.acc.length) fx(s, { kind: 'income', silent: true }); // cambios sin tarjeta: se muestran flotando
@@ -946,7 +1033,7 @@ function doSpin(s, p) {
       s.players.sort((a, b) => b.lucky - a.lucky);
       s.phase = 'play'; s.turn = 0; s.round = 1;
       // Compensación por partir después: el primero tiene ventaja de tempo
-      s.players.forEach((o, i) => { if (i) apply(s, o, { m: CFG.compTurno * i }, 'compensación por partir ' + (i + 1) + '.º'); });
+      s.players.forEach((o, i) => { if (i) apply(s, o, { m: CFG.compTurno * i, k: 1, v: 1 }, 'compensación por partir ' + (i + 1) + '.º'); });
       fx(s, { kind: 'card', pid: s.players[0].id, title: 'Orden de juego', text: s.players.map((o, i) => `${i + 1}. ${o.name} (número ${o.lucky})`).join(' · '), eff: `Cuando otro jugador saque tu número, ganas ${fmt(CFG.suerte)}. Los que parten después reciben ${fmt(CFG.compTurno)} por cada puesto de diferencia.` });
       log(s, 'Orden: ' + s.players.map(o => o.name).join(', ') + '.');
       beginTurn(s);
@@ -968,7 +1055,7 @@ function doSpin(s, p) {
     return ask(s, 'fin', { noBeca: true });
   }
   if (P.reason === 'tarea') return tareaSpin(s, p, n);
-  if (P.reason === 'filtro') return rendir(s, p, n, (P.ctx && P.ctx.carry) || 0);
+  if (P.reason === 'filtro') return rendir(s, p, n, P.ctx && P.ctx.retry ? Math.floor(n / 2) : (P.ctx && P.ctx.carry) || 0, P.ctx && P.ctx.retry);
   if (P.reason === 'ascenso') {
     const node = NODE(p.stuck.node); const need = needAscenso(s, p, node);
     if (n >= need) {
@@ -1139,7 +1226,7 @@ function umbralFiltro(s, p, n) {
   let need = CFG.umbral[n.dif]; const mods = [{ i: '🎯', v: need, l: `Base (dificultad ${n.dif})` }];
   const add = (i, v, l) => { need += v; mods.push({ i, v, l }); };
   const ch = p.cambio && p.cambio[n.id];
-  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], ch.by === 'profe' ? `Cambio de profe: ahora lo dicta ${ch.prof}` : `Cambio de malla (ahora dificultad ${ch.dif})`);
+  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], `Cambio de profe: ahora lo dicta ${ch.prof} (exigencia ${ch.dif})`);
   const b = bono(p); if (b) add('📚', -b, 'Bono por Conocimiento');
   const bv = bonoVS(p); if (bv) add('🎉', -bv, 'Grupo de estudio (Vida Social)');
   if (p.fin === 'trabajando' && estudiando(p)) add('💼', 1, 'Estudias trabajando');
@@ -1165,7 +1252,7 @@ function nota(n, need) {
   const v = n >= need ? 4 + (need >= 10 ? 3 : (n - need) / (10 - need) * 3) : 1 + (n - 1) / (need - 1) * 2.9;
   return v.toFixed(1).replace('.', ',');
 }
-function rendir(s, p, n, carry) {
+function rendir(s, p, n, carry, retry) {
   const node = NODE(p.stuck.node); const u = umbralFiltro(s, p, node);
   if ((p.fails[node.id] || 0) >= 2) apply(s, p, { m: -CFG.carta, v: -1 }, 'carta');
   if (n >= u.need) {
@@ -1173,7 +1260,7 @@ function rendir(s, p, n, carry) {
     log(s, `${p.name} aprobó ${node.name} con un ${nota(n, u.need)}.`, p.id);
     apply(s, p, { v: 1 }, 'carrete post-certamen');
     if (u.helper) apply(s, u.helper, { m: 100, k: 1 }, `ayudantía a ${p.name}`);
-    fx(s, { kind: 'card', pid: p.id, title: `¡Aprobaste ${node.name}!`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)} en el certamen.` + (carry ? ` Sigues avanzando ${carry} casilla${carry > 1 ? 's' : ''}.` : ''), eff: '+1 Vida Social (carrete post-certamen)' + (u.helper ? ` · ${u.helper.name} cobra la ayudantía: +$100.000 y +1 Conocimiento` : ''), good: true });
+    fx(s, { kind: 'card', pid: p.id, title: `¡Aprobaste ${node.name}!`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)} en el certamen.` + (carry ? ` ${retry ? 'Como era repetición, avanzas la mitad' : 'Sigues avanzando'}: ${carry} casilla${carry > 1 ? 's' : ''}.` : retry ? ' Como era repetición, avanzas la mitad: 0 casillas.' : ''), eff: '+1 Vida Social (carrete post-certamen)' + (u.helper ? ` · ${u.helper.name} cobra la ayudantía: +$100.000 y +1 Conocimiento` : ''), good: true });
     if (carry) return move(s, p, carry);
   } else {
     p.fails[node.id] = (p.fails[node.id] || 0) + 1;
@@ -1181,19 +1268,28 @@ function rendir(s, p, n, carry) {
     const total = Object.values(p.fails).reduce((a, b) => a + b, 0);
     if (p.fin === 'beca' && !p.becaLost && (p.fails[node.id] >= CFG.becaPierde.mismo || total >= CFG.becaPierde.total)) { p.becaLost = true; extra = ' Perdiste la beca.'; }
     if (p.fails[node.id] === 2) extra += ' Quedaste en causal: desde ahora cada intento requiere carta.';
-    // Después de reprobar: 50% de que cambie el profe o la malla (más fácil o más difícil)
+    // Después de reprobar: 50% de que cambie el profe del ramo (solo entre profes del área del ramo, con su exigencia)
+    let cambio = null;
     if (rngNext(s) < CFG.cambioRamo) {
-      const L = ['baja', 'media', 'alta'], cur = (p.cambio && p.cambio[node.id] && p.cambio[node.id].dif) || node.dif, i = L.indexOf(cur);
-      const dirs = [-1, 1].filter(d => L[i + d]); const d = dirs[pickI(s, dirs.length)]; const dif = L[i + d];
-      const by = node.profe && rngNext(s) < 0.5 ? 'profe' : 'malla';
-      let prof = null;
-      if (by === 'profe') { const pool = [...new Set(Object.values(PROFES_MEN).flatMap(x => x[dif] || []))].filter(x => !(node.profe || '').includes(x)); prof = pool[pickI(s, pool.length)] || 'un profe nuevo'; }
-      (p.cambio = p.cambio || {})[node.id] = { dif, by, prof };
-      const tx = by === 'profe' ? `Cambio de profe: ahora ${node.name} lo dicta ${prof}` : 'Cambio de malla: el ramo se reformuló';
-      extra += ` 🔄 ${tx} (${d < 0 ? 'más fácil' : 'más difícil'}: ahora necesitas ${d < 0 ? '2 menos' : '2 más'}).`;
+      const curProf = (p.cambio && p.cambio[node.id] && p.cambio[node.id].prof) || node.profe;
+      const men = curProf && Object.keys(PROFES_MEN).find(m => ['alta', 'media', 'baja'].some(t => (PROFES_MEN[m][t] || []).includes(node.profe)));
+      if (men) {
+        const pool = ['alta', 'media', 'baja'].flatMap(t => (PROFES_MEN[men][t] || []).map(x => ({ prof: x, dif: t }))).filter(x => x.prof !== curProf);
+        if (pool.length) {
+          const pick = pool[pickI(s, pool.length)];
+          const before = (p.cambio && p.cambio[node.id] && p.cambio[node.id].dif) || node.dif;
+          (p.cambio = p.cambio || {})[node.id] = { dif: pick.dif, by: 'profe', prof: pick.prof };
+          cambio = { node, prof: pick.prof, dif: pick.dif, before };
+        }
+      }
     }
     log(s, `${p.name} reprobó ${node.name} con un ${nota(n, u.need)}.${extra}`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: `Reprobaste ${node.name}`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)}: no alcanzó para el 4,0.${extra}`, eff: 'Lo intentas de nuevo el próximo turno' });
+    if (cambio) {
+      const L = ['baja', 'media', 'alta'], d = L.indexOf(cambio.dif) - L.indexOf(cambio.before), u2 = umbralFiltro(s, p, node);
+      log(s, `Cambio de profe en ${node.name} para ${p.name}: ahora lo dicta ${cambio.prof} (exigencia ${cambio.dif}).`, p.id);
+      fx(s, { kind: 'card', pid: p.id, title: `🔄 Cambio de profe en ${node.name}`, cambio: { prof: cambio.prof, dif: cambio.dif, d }, text: `Para tu próximo intento el ramo lo dicta ${cambio.prof}, con exigencia ${cambio.dif}. ${d < 0 ? '¡Te salvaste: queda más fácil!' : d > 0 ? 'Mala suerte: queda más difícil.' : 'Mismo nivel de exigencia, otro estilo.'}`, need: u2.need, mods: u2.mods, wait: true });
+    }
   }
   endTurn(s);
 }
@@ -1503,8 +1599,17 @@ function score(s) {
 // ---------- Bot (dificultad media) ----------
 function botAction(s) {
   const P = s.pending; if (!P) return null; const p = cur(s);
-  if (P.kind === 'spin') return { type: 'spin', pid: p.id };
-  const o = P.options; const h = (s.seq * 2654435761 + s.rng + s.turn * 97) >>> 0; const r = () => rngNext({ rng: h });
+  const h0 = (s.seq * 2654435761 + s.rng + s.turn * 97) >>> 0, r0 = rngNext({ rng: h0 }), r1 = rngNext({ rng: h0 ^ 0x9e3779b9 });
+  if (P.kind === 'spin') {
+    if (canPre(s, p)) {
+      const riv = rivales(s, p), tg = riv.length ? riv[Math.floor(r1 * riv.length)].id : null;
+      if (r0 < 0.07 && p.estudio !== s.round - 1 && p.k < p.v) return { type: 'pre', pid: p.id, what: 'estudiar' };
+      if (r0 < 0.22) { const ok = Object.keys(TIENDA).filter(k => p.m >= TIENDA[k].cost + 300 && (!TIENDA[k].target || tg)); if (ok.length) return { type: 'pre', pid: p.id, what: 'tienda', id: ok[Math.floor(r1 * ok.length)], target: tg }; }
+      else if (r0 < 0.34 && tg) { const ks = Object.keys(SOCIAL); return { type: 'pre', pid: p.id, what: 'social', id: ks[Math.floor(r1 * ks.length)], target: tg }; }
+    }
+    return { type: 'spin', pid: p.id };
+  }
+  const o = P.options; const h = h0; const r = () => rngNext({ rng: h });
   let v;
   switch (P.choice) {
     case 'via': v = r() < 0.6 ? 'paes' : 'conv'; break;
@@ -1519,7 +1624,7 @@ function botAction(s) {
   return { type: 'choose', value: v, pid: p.id };
 }
 
-return { EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
+return { TIENDA, SOCIAL, EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
 })();
 if (typeof module !== 'undefined') module.exports = GAME;
 
@@ -1789,7 +1894,7 @@ const _unusedTokenSelect = (id, val) => `<select id="${id}" class="tsel" aria-la
 function renderLobby() {
   $('#plist').innerHTML = lobby.map((p, i) => `
     <div class="prow">
-      ${tokBtn('p' + i, p.token, COLORS[i])}
+      ${(FOTOS['p' + i] = p.foto || undefined, '')}${tokBtn('p' + i, p.token, COLORS[i], 'p' + i)}
       <div style="display:grid;gap:2px;min-width:0"><input id="pname${i}" aria-label="Nombre del jugador ${i + 1}" value="${esc(p.name)}" maxlength="16"><span class="tkname">${TOKEN_NAMES[p.token]}</span></div>
       <span class="seg" role="group" aria-label="Tipo"><button type="button" data-i="${i}" data-bot="0" aria-pressed="${!p.bot}">Humano</button><button type="button" data-i="${i}" data-bot="1" aria-pressed="${p.bot}">Bot</button></span>
       <button class="iconbtn" type="button" data-del="${i}" aria-label="Quitar" ${lobby.length <= 2 ? 'disabled' : ''}>×</button>
@@ -1799,7 +1904,7 @@ function renderLobby() {
 }
 $('#plist').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tk) { const i = +b.dataset.tk.slice(1); return pickToken(lobby[i].token, COLORS[i], t => { lobby[i].token = t; renderLobby(); }, new Set(lobby.map(x => x.token))); }
+  if (b.dataset.tk) { const i = +b.dataset.tk.slice(1); return pickToken(lobby[i].token, COLORS[i], (t, foto) => { lobby[i].token = t; if (foto) { lobby[i].foto = foto; if (i === 0) store.set('vic-foto', foto); } renderLobby(); }, new Set(lobby.map(x => x.token)), 'p' + i); }
   if (b.dataset.del) { lobby.splice(+b.dataset.del, 1); renderLobby(); }
   else if (b.dataset.i) { lobby[+b.dataset.i].bot = b.dataset.bot === '1'; renderLobby(); }
 });
@@ -1851,6 +1956,7 @@ function onMsg(m) {
   if (m.t === 'joined') { NET.on = true; NET.code = m.code; NET.token = m.token; store.set('vic-session', { code: m.code, token: m.token }); return; }
   if (m.t === 'step') { stepDone(m.i); return; }
   if (m.t === 'cer') { cerRemote(m); return; }
+  if (m.t === 'fotos') { (m.fotos || []).forEach((f, j) => { if (f) FOTOS['p' + j] = f; else delete FOTOS['p' + j]; }); if (NET.lastRoom && !S) renderRoom(NET.lastRoom); else if (S) { drawTokens(); render(); } return; }
   if (m.t === 'chat') { m.msg.mine = m.msg.i === +String(NET.me || 'p-1').slice(1); addChat(m.msg); return; }
   if (m.t === 'chatlog') { $('#chatList').innerHTML = ''; (m.list || []).forEach(x => addChat(x, true)); return; }
   if (m.t === 'room') {
@@ -1864,17 +1970,18 @@ function onMsg(m) {
   }
 }
 function renderRoom(m) {
+  NET.lastRoom = m;
   $('#roomCode').textContent = m.code;
   const mine = document.activeElement && document.activeElement.id === 'myName';
   if (mine) return; // no pisar lo que el jugador está escribiendo
   $('#roomSeats').innerHTML = m.seats.map((s, i) => `<div class="prow" style="grid-template-columns:58px 1fr auto auto">
-    ${s.you ? tokBtn('me', s.token, COLORS[i]) : `<svg width="44" height="44" viewBox="0 -12 64 66" aria-hidden="true" style="justify-self:center">${tokenPath(s.token, COLORS[i])}</svg>`}
+    ${s.you ? tokBtn('me', s.token, COLORS[i], 'p' + i) : `<svg width="44" height="44" viewBox="0 -12 64 66" aria-hidden="true" style="justify-self:center">${tokenPath(s.token, COLORS[i], false, 'p' + i)}</svg>`}
     ${s.you ? `<div style="display:grid;gap:2px;min-width:0"><input id="myName" aria-label="Tu nombre" value="${esc(s.name)}" maxlength="16"><span class="tkname">${TOKEN_NAMES[s.token]}</span></div>` : `<b>${esc(s.name)}${i === 0 ? ' · anfitrión' : ''}<br><span class="sub" style="font-weight:500;font-size:12px">${esc(TOKEN_NAMES[s.token] || '')}</span></b>`}
     <span>${s.bot ? '<span class="tag">bot</span>' : `<span class="dotc ${s.connected ? '' : 'off'}" title="${s.connected ? 'conectado' : 'desconectado'}"></span>`}</span>
     ${m.host && i > 0 ? `<button class="iconbtn" type="button" data-kick="${i}" aria-label="Quitar">×</button>` : '<span></span>'}</div>`).join('');
   const me = m.seats.find(x => x.you);
-  const sendLook = tok => send({ t: 'look', name: $('#myName').value, token: tok || me.token });
-  if ($('#myName')) { $('#myName').addEventListener('change', () => sendLook()); $('#roomSeats [data-tk="me"]').addEventListener('click', () => pickToken(me.token, COLORS[m.seats.indexOf(me)], t => sendLook(t), new Set(m.seats.map(x => x.token)))); }
+  const sendLook = (tok, foto) => send(Object.assign({ t: 'look', name: $('#myName').value, token: tok || me.token }, foto ? { foto } : {}));
+  if ($('#myName')) { $('#myName').addEventListener('change', () => sendLook()); $('#roomSeats [data-tk="me"]').addEventListener('click', () => pickToken(me.token, COLORS[m.seats.indexOf(me)], (t, foto) => { if (foto) store.set('vic-foto', foto); sendLook(t, foto); }, new Set(m.seats.map(x => x.token)), 'p' + m.seats.indexOf(me))); }
   $('#hostCtl').classList.toggle('hidden', !m.host); $('#waitHost').classList.toggle('hidden', m.host);
   $('#roomStart').disabled = m.seats.length < 2; $('#addBotBtn').disabled = m.seats.length >= 6;
 }
@@ -1887,27 +1994,41 @@ function hatPath(color, crown) {
     ${crown ? '<path d="M18 6 L22 -6 L28 2 L32 -9 L36 2 L42 -6 L46 6 Z" fill="#ffd84a" stroke="#1d2430" stroke-width="3"/>' : ''}`;
 }
 
-const TOKEN_NAMES = { casco: 'Casco', pisco: 'Botella de pisco', calculadora: 'Calculadora', plano: 'Plano', cono: 'Cono de obra', cafe: 'Taza de café', huincha: 'Huincha de medir', escalimetro: 'Escalímetro', energetica: 'Lata energética', probeta: 'Probeta de hormigón' };
-const TOKEN_DESC = {
+const TOKEN_NAMES = { foto: 'Tu cara', casco: 'Casco', pisco: 'Botella de pisco', calculadora: 'Calculadora', plano: 'Plano', cono: 'Cono de obra', cafe: 'Taza de café', huincha: 'Huincha de medir', escalimetro: 'Escalímetro', energetica: 'Lata energética', probeta: 'Probeta de hormigón' };
+const TOKEN_DESC = { foto: 'Juegas con tu propia cabeza.',
   casco: 'Va a terreno hasta en sueños.', pisco: 'El alma del carrete.', calculadora: 'Casio en mano, siempre.', plano: 'Vive en AutoCAD.',
   cono: 'Señaliza todo, hasta su vida.', cafe: 'Funciona a cafeína.', huincha: 'Lo mide todo dos veces.', escalimetro: 'Escala 1:100 y orgulloso.',
   energetica: 'Sobrevive a punta de latas a las 4 a.m.', probeta: 'Resiste compresión… y certámenes.',
 };
 // Selector visual de pieza: grilla grande con nombre, frase y sonido propio
-function tokBtn(key, val, color) { return `<button type="button" class="tokbtn" data-tk="${key}" aria-label="Pieza: ${TOKEN_NAMES[val]}. Cambiar"><svg width="44" height="44" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(val, color)}</svg><small>Cambiar</small></button>`; }
-function pickToken(cur, color, cb, taken) {
+function tokBtn(key, val, color, pid) { return `<button type="button" class="tokbtn" data-tk="${key}" aria-label="Pieza: ${TOKEN_NAMES[val]}. Cambiar"><svg width="44" height="44" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(val, color, false, pid)}</svg><small>Cambiar</small></button>`; }
+// Foto de perfil: se recorta al centro, 112×112, liviana (webp/jpeg)
+function readFoto(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 112; const x = c.getContext('2d'); const sz = Math.min(img.width, img.height); x.drawImage(img, (img.width - sz) / 2, Math.max(0, (img.height - sz) * 0.3), sz, sz, 0, 0, 112, 112); let d = c.toDataURL('image/webp', 0.78); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.78); URL.revokeObjectURL(img.src); res(d); };
+    img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
+}
+function pickToken(cur, color, cb, taken, pid) {
   const L = document.createElement('div'); L.className = 'overlay'; L.style.zIndex = 60;
-  L.innerHTML = `<div class="modal" style="width:min(620px,100%)"><h2>Elige tu pieza</h2><div class="tkgrid">${G.TOKENS.map(t => `<button type="button" class="tkcard ${t === cur ? 'on' : ''}" data-pick="${t}" ${taken && taken.has(t) && t !== cur ? 'data-taken="1"' : ''}><svg width="64" height="64" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(t, color)}</svg><b>${TOKEN_NAMES[t]}</b><small>${TOKEN_DESC[t]}</small>${taken && taken.has(t) && t !== cur ? '<em>ya elegida</em>' : ''}</button>`).join('')}</div><div class="row"><span class="note" style="margin:0">Pasa el mouse o toca para escucharla</span><button class="btn" type="button" id="tkClose">Cerrar</button></div></div>`;
+  L.innerHTML = `<div class="modal" style="width:min(620px,100%)"><h2>Elige tu pieza</h2><div class="tkgrid"><button type="button" class="tkcard foto ${cur === 'foto' ? 'on' : ''}" data-pick="foto"><svg width="64" height="64" viewBox="0 -12 64 66" aria-hidden="true">${FOTOS[pid] ? tokenPath('foto', color, false, pid) : `<circle cx="32" cy="21" r="21" fill="${color}" stroke="#1d2430" stroke-width="4"/><text x="32" y="30" text-anchor="middle" font-size="24">📷</text><path d="M9 53 Q11 37 32 37 Q53 37 55 53 Z" fill="${color}" stroke="#1d2430" stroke-width="4"/>`}</svg><b>Tu cara</b><small>${FOTOS[pid] ? 'Toca para cambiar la foto' : 'Sube una foto o sácate una'}</small></button><input type="file" accept="image/*" id="fotoIn" hidden>${G.TOKENS.map(t => `<button type="button" class="tkcard ${t === cur ? 'on' : ''}" data-pick="${t}" ${taken && taken.has(t) && t !== cur ? 'data-taken="1"' : ''}><svg width="64" height="64" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(t, color)}</svg><b>${TOKEN_NAMES[t]}</b><small>${TOKEN_DESC[t]}</small>${taken && taken.has(t) && t !== cur ? '<em>ya elegida</em>' : ''}</button>`).join('')}</div><div class="row"><span class="note" style="margin:0">Pasa el mouse o toca para escucharla</span><button class="btn" type="button" id="tkClose">Cerrar</button></div></div>`;
   document.body.appendChild(L);
   const close = () => L.remove();
   $('#tkClose').onclick = close; L.addEventListener('click', e => { if (e.target === L) close(); });
+  $('#fotoIn').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { const d = await readFoto(f); FOTOS[pid] = d; SND.play('good'); close(); cb('foto', d); } catch (err) { toast('No pude leer esa imagen', 1800); }
+  });
   L.querySelectorAll('.tkcard').forEach(b => {
+    if (b.dataset.pick === 'foto') { b.addEventListener('click', () => { SND.unlock(); $('#fotoIn').click(); }); return; }
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { SND.unlock(); SND.tok(b.dataset.pick); } });
     b.addEventListener('click', () => { SND.unlock(); SND.tok(b.dataset.pick); b.classList.add('on'); setTimeout(() => { close(); cb(b.dataset.pick); }, 260); });
   });
 }
 const CROWN = '<path d="M18 4 L22 -8 L28 0 L32 -11 L36 0 L42 -8 L46 4 Z" fill="#ffd84a" stroke="#1d2430" stroke-width="3"/>';
-function tokenPath(kind, color, crown) {
+const FOTOS = {}; // pid → foto de perfil (data URL)
+function tokenPath(kind, color, crown, pid) {
   const K = '#1d2430', W = 'stroke="#1d2430" stroke-width="4"';
   let g;
   switch (kind) {
@@ -1920,6 +2041,12 @@ function tokenPath(kind, color, crown) {
     case 'escalimetro': g = `<path d="M4 40 L52 6 L60 16 L12 50 Z" fill="${color}" ${W}/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${10 + i * 6.6} ${42 - i * 4.7} l3 4" stroke="${K}" stroke-width="2"/>`).join('')}`; break;
     case 'energetica': g = `<rect x="21" y="1" width="22" height="7" rx="2" fill="#c9ced6" ${W}/><rect x="16" y="6" width="32" height="46" rx="7" fill="#2b2f36" ${W}/><rect x="16" y="13" width="32" height="7" fill="${color}" stroke="${K}" stroke-width="2.5"/><path d="M36 22 L25 37 L31 37 L28 49 L40 32 L34 32 L37 22 Z" fill="${color}" stroke="${K}" stroke-width="2"/>`; break;
     case 'probeta': g = `<path d="M15 12 L15 46 Q32 55 49 46 L49 12" fill="#bdb7ab" ${W}/><ellipse cx="32" cy="12" rx="17" ry="6" fill="#dcd7cc" ${W}/>${[[22, 22], [40, 20], [28, 31], [43, 38], [20, 41], [35, 45], [31, 19]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#7d776c"/>`).join('')}<rect x="19" y="27" width="26" height="10" rx="2" fill="${color}" stroke="${K}" stroke-width="2"/><text x="32" y="35" text-anchor="middle" font-family="Bowlby One, Arial Black" font-size="8" fill="${K}">H30</text><path d="M40 13 L37 20 L41 24 L38 28" fill="none" stroke="${K}" stroke-width="1.8"/>`; break;
+    case 'foto': {
+      const src = FOTOS[pid]; if (!src) return hatPath(color, crown);
+      const id = 'cf' + Math.random().toString(36).slice(2, 8);
+      g = `<defs><clipPath id="${id}"><circle cx="32" cy="21" r="19"/></clipPath></defs><path d="M9 53 Q11 37 32 37 Q53 37 55 53 Z" fill="${color}" ${W}/><circle cx="32" cy="21" r="21" fill="${color}" ${W}/><image href="${src}" x="13" y="2" width="38" height="38" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`;
+      break;
+    }
     default: return hatPath(color, crown);
   }
   return g + (crown ? CROWN : '');
@@ -2094,7 +2221,7 @@ function drawTokens() {
     const ps = groups[id], c = POS[id];
     ps.forEach((p, i) => {
       const off = (i - (ps.length - 1) / 2) * 13;
-      h += `<g transform="translate(${c.x + off - 13} ${c.y - 34 - (i % 2) * 4}) scale(.42)" style="filter: drop-shadow(0 2px 0 rgba(0,0,0,.35))">${tokenPath(p.token, p.color, p.crown)}</g>`;
+      h += `<g transform="translate(${c.x + off - 13} ${c.y - 34 - (i % 2) * 4}) scale(.42)" style="filter: drop-shadow(0 2px 0 rgba(0,0,0,.35))">${tokenPath(p.token, p.color, p.crown, p.id)}</g>`;
     });
   }
   $('#tokens').innerHTML = h;
@@ -2257,6 +2384,9 @@ function render() {
   else if (P && P.kind === 'spin') { btn.textContent = can ? (P.label || 'Girar') : `Turno de ${p.name}`; btn.disabled = !can; }
   else if (P && P.kind === 'choice') { btn.textContent = can ? 'Decidir: ' + P.title : `${p.name} está decidiendo`; btn.disabled = !can; }
   else { btn.textContent = 'Esperando…'; btn.disabled = true; }
+  const me = S.players[S.turn], showPre = can && P && P.kind === 'spin' && P.reason === 'move' && P.pre && S.phase === 'play';
+  $('#preRow').classList.toggle('hidden', !showPre);
+  if (showPre) { const eb = $('#preRow [data-pre="estudiar"]'); eb.disabled = me.estudio === S.round - 1; eb.title = eb.disabled ? 'No puedes estudiar dos turnos seguidos' : 'Te quedas estudiando: ganas Conocimiento pero no giras'; }
   const ev = V.ev || { act: {} }; const chips = [];
   if (ev.jefe && ev.jefe !== 'Silva') chips.push(`👔 ${ev.jefe} (filtros +1)`);
   if (ev.gob && ev.gob.mult !== 1) chips.push(`🏛️ ${ev.gob.name} (pagos ${ev.gob.mult > 1 ? '+' : '−'}${Math.round(Math.abs(ev.gob.mult - 1) * 100)}%)`);
@@ -2273,7 +2403,7 @@ function render() {
     if (q.pega) tags.push(`<span class="tag">${['Junior', 'Semi-senior', 'Senior'][q.nivel]}</span>`);
     for (const k of ['m', 'k', 'v']) if (L[k] === q.id) tags.push(`<span class="tag lider" title="${esc(G.LIDER[k].perk)}">Líder ${{ m: '💰', k: '📚', v: '🎉' }[k]}</span>`);
     return `<div class="pcard ${q.id === p.id && V.phase !== 'end' ? 'active' : ''}">
-      <svg width="26" height="26" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(q.token, q.color, q.crown)}</svg>
+      <svg width="26" height="26" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(q.token, q.color, q.crown, q.id)}</svg>
       <div><div class="nm"><span class="pname">${esc(q.name)}</span>${q.bot ? ' <span class="sub">bot</span>' : ''}${NET.on && q.id === NET.me ? ' <span class="sub">(tú)</span>' : ''} ${tags.join('')}</div><div class="sub">${esc(statusOf(q, V))}</div></div>
       <div class="stats"><span title="Plata">${money(q.m)}</span><span title="Conocimiento">📚 <b>${q.k}</b></span><span title="Vida Social">🎉 <b>${q.v}</b></span></div>
     </div>`;
@@ -2393,6 +2523,34 @@ function startTimer() {
   tick(); timerId = setInterval(tick, 500);
 }
 function clearTimer() { clearInterval(timerId); timerId = 0; $('#timer').textContent = '—'; }
+// Acciones antes de girar
+function preTargets(cb, title) {
+  const me = S.players[S.turn], riv = S.players.filter(o => o !== me && !o.finished);
+  openModal(`<h2>${esc(title)}</h2><p class="lead">¿Con quién?</p><div class="opts">${riv.map(o => `<button type="button" class="opt" data-t="${o.id}"><b>${hatSvg(o, 26)} ${esc(o.name)}</b><span>${money(o.m)} · ${o.k} 📚 · ${o.v} 🎉</span></button>`).join('')}</div><div class="row"><button class="btn" type="button" id="preBack">Volver</button></div>`);
+  $('#preBack').onclick = closeModal;
+  document.querySelectorAll('#modal [data-t]').forEach(b => b.onclick = () => cb(b.dataset.t));
+}
+function preMenu(kind) {
+  if (!S || !myTurn() || busy) return;
+  const me = S.players[S.turn], pid = me.id;
+  if (kind === 'estudiar') {
+    openModal(`<h2>📖 ¿Te quedas estudiando?</h2><p class="lead">En vez de girar, estudias este turno. Gira el dado:</p><div class="opts"><div class="opt" style="cursor:default"><span>${effHtml('+3 Conocimiento')}</span><b>7 a 10: estudio productivo</b></div><div class="opt" style="cursor:default"><span>${effHtml('+2 Conocimiento')}</span><b>3 a 6: avanzas materia</b></div><div class="opt" style="cursor:default"><span>${effHtml('+1 Conocimiento, −1 Vida Social')}</span><b>1 o 2: te encerraste</b></div></div><p class="note">No avanzas en el tablero y no puedes estudiar dos turnos seguidos.</p><div class="row"><button class="btn" type="button" id="preBack">Mejor giro</button><button class="btn primary" type="button" id="preGo">📖 Estudiar</button></div>`);
+    $('#preBack').onclick = closeModal; $('#preGo').onclick = () => act({ type: 'pre', pid, what: 'estudiar' });
+    return;
+  }
+  if (kind === 'tienda') {
+    const T = G.TIENDA;
+    openModal(`<h2>🛒 Tienda</h2><p class="lead">Una compra por turno; después giras igual. Tienes ${money(me.m)}.</p><div class="shop">${Object.entries(T).map(([k, it]) => `<button type="button" class="shopItem" data-it="${k}" ${me.m < it.cost ? 'disabled' : ''}><span class="ic">${it.icon}</span><b>${esc(it.name)}</b><span class="price">${money(-it.cost)}</span><small>${esc(it.desc)}</small>${it.azar ? '<em>🎲 azar</em>' : ''}</button>`).join('')}</div><div class="row"><button class="btn" type="button" id="preBack">Cerrar</button></div>`);
+    $('#preBack').onclick = closeModal;
+    document.querySelectorAll('#modal [data-it]').forEach(b => b.onclick = () => { const it = T[b.dataset.it]; if (it.target) preTargets(t => act({ type: 'pre', pid, what: 'tienda', id: b.dataset.it, target: t }), `${it.icon} ${it.name}`); else act({ type: 'pre', pid, what: 'tienda', id: b.dataset.it }); });
+    return;
+  }
+  const X = G.SOCIAL, TAG = { ayudar: ['🤝 Ayudar', 'pos'], mixto: ['🎲 Mixto', 'base'], perjudicar: ['😈 Perjudicar', 'neg'] };
+  openModal(`<h2>🤝 Con otros jugadores</h2><p class="lead">Una acción por turno; después giras igual.</p><div class="shop">${Object.entries(X).map(([k, it]) => `<button type="button" class="shopItem" data-so="${k}"><span class="ic">${it.icon}</span><b>${esc(it.name)}</b><span class="mod ${TAG[it.tipo][1]}">${TAG[it.tipo][0]}</span><small>${esc(it.desc)}</small></button>`).join('')}</div><div class="row"><button class="btn" type="button" id="preBack">Cerrar</button></div>`);
+  $('#preBack').onclick = closeModal;
+  document.querySelectorAll('#modal [data-so]').forEach(b => b.onclick = () => { const it = X[b.dataset.so]; preTargets(t => act({ type: 'pre', pid, what: 'social', id: b.dataset.so, target: t }), `${it.icon} ${it.name}`); });
+}
+document.querySelectorAll('#preRow [data-pre]').forEach(b => b.addEventListener('click', () => { SND.unlock(); preMenu(b.dataset.pre); }));
 $('#actionBtn').addEventListener('click', () => {
   if (!S || !S.pending || !myTurn()) return;
   SND.unlock();
@@ -2445,6 +2603,8 @@ function showCard(f, p, actor) {
       <h2>${esc(f.title)}</h2>
       ${f.text ? `<p class="lead">${esc(f.text)}</p>` : ''}
       ${f.nota ? `<div class="need"><span class="needN notaN ${/^[4-7]/.test(f.nota) ? 'ok' : 'ko'}">📝 ${esc(f.nota)}</span></div>` : ''}
+      ${f.dice ? `<div class="need"><span class="needN dice">🎲 ${f.dice}</span></div>` : ''}
+      ${f.cambio ? `<div class="cambioTag ${f.cambio.d < 0 ? 'ok' : f.cambio.d > 0 ? 'ko' : ''}"><span class="em">🔄</span><span><b>${esc(f.cambio.prof)}</b><small>Exigencia ${esc(f.cambio.dif)} · ${f.cambio.d < 0 ? '⬇️ más fácil' : f.cambio.d > 0 ? '⬆️ más difícil' : '↔️ igual'}</small></span></div>` : ''}
       ${f.need ? modsHtml(f) : ''}
       ${ds}
       ${hostBlock(hostLine(f), hostExpr(f))}
@@ -2523,7 +2683,7 @@ async function jefeAnim(from, to) {
   L.remove();
 }
 function isMine(p) { return NET.on ? p.id === NET.me : !p.bot; }
-function hatSvg(p, w) { return `<svg width="${w || 30}" height="${w || 30}" viewBox="0 -12 64 66" style="vertical-align:middle">${tokenPath(p.token, p.color, p.crown)}</svg>`; }
+function hatSvg(p, w) { return `<svg width="${w || 30}" height="${w || 30}" viewBox="0 -12 64 66" style="vertical-align:middle">${tokenPath(p.token, p.color, p.crown, p.id)}</svg>`; }
 // ================= Ceremonia final =================
 const CER = { gid: null, run: 0, next: null, skip: false, step: 0, remote: 0, waitIdx: 0 };
 const cerLead = () => !NET.on || NET.host; // online: el anfitrión marca el ritmo para todos
@@ -2646,6 +2806,8 @@ $('#exitBtn').addEventListener('click', () => {
 $('#rulesBtn').addEventListener('click', () => { if (busy) return toast('Espera a que termine la jugada', 1200); openModal(`<h2>Reglas rápidas</h2>
   ${hostBlock('Les explico lo esencial. Cualquier duda, me preguntan.')}
   <div style="display:grid;gap:6px;font-size:14px">
+  <div><b>Antes de girar (una vez por turno):</b> 📖 <b>Estudiar</b> en vez de moverte (+1 a +3 📚 según el dado; no dos turnos seguidos), 🛒 <b>Tienda</b> (compras con tu plata, algunas con azar) o 🤝 <b>Con otros</b> (pasar apuntes, invitar a carretear, copiarle o esconderle la calculadora: algunas ayudan, otras perjudican y te pueden pillar). Después de la tienda o de la acción con otros, giras igual.</div>
+  <div><b>Repetir un ramo:</b> antes de cada nuevo intento ves cuánto necesitas. Si apruebas en un intento repetido, avanzas solo la mitad de lo que sacaste (hacia abajo). Al reprobar, hay 50% de que cambie el profe por otro del área del ramo, con su propia exigencia.</div>
   <div><b>Orden y número de la suerte:</b> al inicio cada uno gira; el más alto parte. Cada vez que otro saque tu número, ganas ${G.fmt(G.CFG.suerte)}. Si sacas 10 eres Mechón de Oro.</div>
   <div><b>Financiamiento:</b> trabajando cobras más y ganas el ${Math.round(G.CFG.sueldoRonda * 100)}% de tu pago en cada ronda (con beca también, mientras no la pierdas), pero los filtros te cuestan +1. La beca se gana girando ${G.CFG.becaMin}+, hay ${G.CFG.becaCupos} cupos y se pierde con ${G.CFG.becaPierde.mismo} reprobaciones del mismo ramo o ${G.CFG.becaPierde.total} en total.</div>
   <div><b>★ Ramo filtro:</b> parada obligatoria. Apruebas con el umbral (fácil 3, media 5, alta 7) menos 1 por cada 4 de Conocimiento (máx. −3) y menos 1 por cada ${G.CFG.bonoVSCada} de Vida Social (máx. −${G.CFG.bonoVSMax}, tu grupo de estudio). Si repruebas, hay 50% de que cambie el profe o la malla: el ramo puede quedar más fácil o más difícil. Si repruebas 2 veces el mismo ramo, cada intento requiere carta. Si apruebas al llegar, sigues avanzando.</div>
@@ -2687,7 +2849,7 @@ function placeChat(where) { const box = $('#chatBox'); (where === 'game' ? $('#c
 // El botón Salir flota sobre todo: se reserva su ancho real en la barra para que no tape nada
 function fitExit() { const b = $('#exitBtn'); if (b && b.offsetWidth) document.documentElement.style.setProperty('--exitW', b.offsetWidth + 'px'); }
 window.addEventListener('resize', fitExit); new ResizeObserver(fitExit).observe($('#exitBtn'));
-const VERSION = 'v0.8.6';
+const VERSION = 'v0.8.7';
 $('#verTag').textContent = 'La vida de un Ing. Civil · ' + VERSION;
 // ===== El jefe de carrera se pasea por el mapa cuando no está hablando =====
 const WANDER = {
@@ -2727,6 +2889,52 @@ setInterval(() => {
   if (MJ.shown && now > MJ.until) mjHide();
   else if (!MJ.shown && now > MJ.next) mjShow();
 }, 400);
+// ===== Decoración lateral (PC): los otros jefes conversan según la zona del tablero =====
+const DECO_LINES = {
+  arco: [['¿Llegaron los mechones?', 'Sí, y con la calculadora sin abrir.'], ['Este año entraron hartos.', 'Veamos cuántos llegan a Geotecnia.']],
+  plato: [['¿Cómo van en Cálculo?', 'Derivando con fe.'], ['¿Quién se comió mi colación?', 'Los de Física, seguro.'], ['¿Y la asistencia?', 'Mejor que en Química.']],
+  cubos: [['Sólidos separa a los valientes.', 'Y a los que no durmieron.'], ['¿Viste el promedio del certamen?', 'Mejor ni hablemos.']],
+  labs: [['Hoy ensayamos probetas.', 'Ojalá no se rompa la prensa otra vez.'], ['¿Les corrió el modelo?', 'Les dio error, como siempre.'], ['¿Quién dejó el cono en el lab?', 'El mismo que dejó el casco.']],
+  facultad: [['¿Ya eligieron profe guía?', 'Algunos me están evitando.'], ['Las memorias vienen buenas.', 'Si las entregan, sí.']],
+  consultora: [['¿Supiste? Uno de los nuestros ya es Senior.', 'Le enseñamos bien, entonces.'], ['Llegó otra licitación.', 'Que la vean los jóvenes.']],
+};
+const DECO_PROPS = { arco: ['🎓', '🏛️', '🎒'], plato: ['🧮', '📐', '✏️'], cubos: ['📚', '⚗️', '🔭'], labs: ['🧪', '🏗️', '⚙️'], facultad: ['🎓', '📜', '💻'], consultora: ['💼', '🏢', '📈'] };
+const DECO = { zone: null, who: '', i: 0 };
+function decoLayout() {
+  const L = $('#decoL'), R = $('#decoR'); if (!L) return false;
+  const on = !!S && !$('#game').classList.contains('hidden') && innerWidth >= 900;
+  const wr = $('#boardWrap').getBoundingClientRect(), br = $('#board').getBoundingClientRect(), side = Math.floor(br.left - wr.left);
+  const ok = on && side >= 120;
+  L.classList.toggle('hidden', !ok); R.classList.toggle('hidden', !ok);
+  if (ok) { L.style.left = '0px'; L.style.width = side + 'px'; R.style.left = Math.floor(br.right - wr.left) + 'px'; R.style.width = Math.floor(wr.right - br.right) + 'px'; }
+  return ok;
+}
+function decoRender(force) {
+  if (!decoLayout()) { DECO.zone = null; return; }
+  const st = VIEW ? VIEW.base : S, me = st.players[st.turn], z = (N[disp[me.id]] || N[me.pos] || {}).zone || 'arco';
+  const others = ['Silva', 'Cendoya', 'Merino'].filter(x => x !== hostName());
+  const who = others.join();
+  if (force || z !== DECO.zone || who !== DECO.who) {
+    DECO.zone = z; DECO.who = who; DECO.i = 0;
+    const props = DECO_PROPS[z] || [];
+    [['#decoL', others[0], props.slice(0, 2)], ['#decoR', others[1], props.slice(1)]].forEach(([q, n, pr], k) => {
+      $(q).innerHTML = `<div class="dsay hidden"></div><div class="dprof">${hostSvg(n, 70, k ? 'smug' : 'happy')}<span class="dname">${esc(n)}</span></div><div class="dprops">${pr.map((x, j) => `<span style="animation-delay:${j * 0.4}s">${x}</span>`).join('')}</div>`;
+    });
+  }
+}
+function decoTalk() {
+  if (!decoLayout() || !DECO.zone) return;
+  const lines = DECO_LINES[DECO.zone] || DECO_LINES.arco, pair = lines[Math.floor(DECO.i / 2) % lines.length], k = DECO.i % 2;
+  const box = k ? $('#decoR') : $('#decoL'), other = k ? $('#decoL') : $('#decoR'), n = DECO.who.split(',')[k];
+  const say = box.querySelector('.dsay'), os = other.querySelector('.dsay'); if (!say) return;
+  if (os) os.classList.add('hidden');
+  say.textContent = n === 'Silva' ? PERSON.Silva.say(pair[k]) : pair[k]; say.classList.remove('hidden'); say.style.animation = 'none'; void say.offsetWidth; say.style.animation = '';
+  DECO.i++;
+}
+window.addEventListener('resize', () => decoRender(true));
+setInterval(() => { if (S) decoRender(false); else decoLayout(); }, 1500);
+setInterval(decoTalk, 4200);
+
 let ONLINE_OK = false;
 // Sonido en todos los botones (inicio y juego)
 document.addEventListener('pointerdown', e => {
@@ -2765,6 +2973,7 @@ $('#backName').addEventListener('click', () => lobbyStep('stepName'));
 document.querySelectorAll('#lobby [data-back]').forEach(b => b.addEventListener('click', () => lobbyStep('stepMode')));
 $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinBtn').click(); });
 $('#myNameIn').value = store.get('vic-name') || '';
+if (store.get('vic-foto')) lobby[0].foto = store.get('vic-foto');
 lobbyStep('stepName');
 renderLobby();
 (async () => {
@@ -2773,7 +2982,7 @@ renderLobby();
   const sess = store.get('vic-session');
   if (sess && sess.code) { NET.code = sess.code; NET.token = sess.token; try { await wsConnect(); send({ t: 'rejoin', code: sess.code, token: sess.token }); } catch (e) {} }
 })();
-if (location.hash === '#test') window.__t = { hostSvg, initView, showCard, closeModal, loop, jefeAnim, eventIntro, showChoice, playState, cerRemote, NET, get S() { return S; } };
+if (location.hash === '#test') window.__t = { FOTOS, hostSvg, initView, showCard, closeModal, loop, jefeAnim, eventIntro, showChoice, playState, cerRemote, NET, get S() { return S; } };
 })();
 </script>
 </body>
