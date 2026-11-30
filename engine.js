@@ -18,17 +18,17 @@ const fmt = n => (n < 0 ? '−' : '') + '$' + Math.round(Math.abs(n) * 1000).toL
 // ---------- Números del juego (calibrables) ----------
 const CFG = {
   umbral: { baja: 3, media: 5, alta: 7 },
-  bonoCada: 4, bonoMax: 3, bonoVSCada: 7, bonoVSMax: 2, cambioRamo: 0.5,
+  bonoCada: 4, bonoMax: 3, borron: 1, ruletaDorada: 1500, bonoVSCada: 7, bonoVSMax: 2, cambioRamo: 0.5,
   plataInicial: 200, familiaExtra: 400,
   pagoEstudio: { trabajando: 1700, beca: 700, familia: 500, becaPerdida: 200 },
   ayudantePago: 300, ayudanteMinK: 8,
-  pareja: -150, mascota: -80, hermanos: 200,
+  pareja: -150, mascota: -80, hermanos: 400,
   carta: 150,
   mechon: { plata: 500, k: 1 }, compTurno: 1100,
   suerte: 150,
   sueldoMult: 2, nivelSueldo: [1, 1.4, 1.8], magister: 300, contacto: 100,
   ascenso: [6, 7],
-  plataPorPunto: 680, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
+  plataPorPunto: 850, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
   liderPlata: 150,
   conv: { m: 300, k: 2 },
   rondasFinales: 3,
@@ -130,16 +130,16 @@ const DECKS = {
     { t: 'Terreno de Geomática con lluvia penquista', e: { v: -1 } },
   ],
   gastos: [
-    { t: 'Reparación sorpresa del auto', e: { m: -800 } },
-    { t: 'Se rompió el calefont en pleno invierno', e: { m: -500, v: -1 } },
-    { t: 'Un familiar se enfermó', d: 'Ayudas con los gastos médicos.', e: { m: -1200, v: -1 } },
-    { t: 'Matrimonio de un amigo: regalo y traje', e: { m: -400, v: 2 } },
-    { t: 'Tratamiento en el dentista', e: { m: -600 } },
-    { t: 'Se acumularon las cuentas de la casa', e: { m: -700 } },
-    { t: 'Multa de tránsito', e: { m: -300 } },
-    { t: 'Viaje familiar al sur', e: { m: -1000, v: 3 } },
-    { t: 'Entraron a robar al depto', e: { m: -900, v: -1 } },
-    { t: 'Le prestas plata a otro jugador', d: 'Tú −$300.000 y +1 Vida Social; el otro +$300.000.', e: { otro: { yo: { m: -300, v: 1 }, otro: { m: 300 } } } },
+    { t: 'Reparación sorpresa del auto', e: { m: -1300 } },
+    { t: 'Se rompió el calefont en pleno invierno', e: { m: -800, v: -1 } },
+    { t: 'Un familiar se enfermó', d: 'Ayudas con los gastos médicos.', e: { m: -1900, v: -1 } },
+    { t: 'Matrimonio de un amigo: regalo y traje', e: { m: -600, v: 2 } },
+    { t: 'Tratamiento en el dentista', e: { m: -1000 } },
+    { t: 'Se acumularon las cuentas de la casa', e: { m: -1100 } },
+    { t: 'Multa de tránsito', e: { m: -500 } },
+    { t: 'Viaje familiar al sur', e: { m: -1600, v: 3 } },
+    { t: 'Entraron a robar al depto', e: { m: -1400, v: -1 } },
+    { t: 'Le prestas plata a otro jugador', d: 'Tú −$500.000 y +1 Vida Social; el otro +$500.000.', e: { otro: { yo: { m: -500, v: 1 }, otro: { m: 500 } } } },
   ],
   pega: [
     { t: 'Ganaste una licitación', e: { m: 600 } },
@@ -159,26 +159,26 @@ const DECKS = {
 const DILEMAS = {
   estu: [
     { q: '¿Estudiar para el certamen o ir a carretear?', a: ['Estudiar', { k: 2, v: -1 }], b: ['Carretear', { v: 2, k: -1 }] },
-    { q: '¿Dormir 5 minutos más o llegar con sueño?', a: ['Dormir 5 minutos más', { spin: { min: 5, ok: { v: 1 }, ko: {} } }, 'Gira: con 5+ llegas igual (+1 Vida Social); si no, no pasa nada'], b: ['Llegar con sueño', { k: 1, v: -1 }] },
+    { q: '¿Dormir 5 minutos más o llegar con sueño?', a: ['Dormir 5 minutos más', { spin: { min: 5, ok: { v: 1 }, ko: { k: -1 } } }, 'Gira: con 5+ llegas igual (+1 Vida Social); si no, −1 Conocimiento'], b: ['Llegar con sueño', { k: 1, v: -1 }] },
     { q: '¿Almorzar en Los Patos o traer colación?', a: ['Los Patos', { v: 1, m: -30 }], b: ['Colación', { m: 150 }] },
     { q: '¿Hacer el informe solo o con alguien?', a: ['Solo', { k: 2, v: -1 }], b: ['Con otro jugador', { otro: { yo: { k: 1, v: 1 }, otro: { k: 1, v: 1 } } }, 'Ambos +1 Conocimiento y +1 Vida Social'] },
-    { q: '¿Ir a la ayudantía o al partido?', a: ['Ayudantía', { k: 1 }], b: ['Partido', { v: 2, m: -20 }] },
-    { q: '¿Ramo de verano o vacaciones?', a: ['Ramo de verano', { k: 1, m: -100 }], b: ['Vacaciones', { v: 2, m: -150 }] },
-    { q: '¿Pega de verano o descansar?', a: ['Pega de verano', { m: 800, k: 1, v: -1 }], b: ['Descansar', { v: 1 }] },
-    { q: '¿Preguntar en clase o quedarte callado?', a: ['Preguntar', { spin: { min: 5, ok: { k: 2 }, ko: { v: -1 } } }, 'Gira: con 5+ +2 Conocimiento; si no, −1 Vida Social'], b: ['Quedarte callado', {}] },
-    { q: '¿Hacer la tarea con IA o a mano?', a: ['Con IA', { spin: { min: 5, ok: { k: 1, v: 1 }, ko: { k: -1 } } }, 'Gira: con 5+ al profe le encanta; si no, te pillan'], b: ['A mano', { k: 1, v: -1 }] },
-    { q: '¿Pedir los apuntes a alguien o hacerlos tú?', a: ['Pedirlos', { otro: { yo: { k: 1, m: -50 }, otro: { m: 50, v: 1 } } }, 'Le pagas $50.000 a otro jugador; tú +1 Conocimiento'], b: ['Hacerlos tú', { k: 1, v: -1 }] },
+    { q: '¿Ir a la ayudantía o al partido?', a: ['Ayudantía', { k: 2, v: -1 }], b: ['Partido', { v: 2, m: -20 }] },
+    { q: '¿Ramo de verano o vacaciones?', a: ['Ramo de verano', { k: 2, v: -1, m: -100 }], b: ['Vacaciones', { v: 2, m: -150 }] },
+    { q: '¿Pega de verano o descansar?', a: ['Pega de verano', { m: 1200, k: 1, v: -1 }], b: ['Descansar', { v: 2 }] },
+    { q: '¿Preguntar en clase o quedarte callado?', a: ['Preguntar', { spin: { min: 6, ok: { k: 2 }, ko: { v: -1, k: -1 } } }, 'Gira: con 6+ +2 Conocimiento; si no, quedas en ridículo: −1 Vida Social y −1 Conocimiento'], b: ['Quedarte callado', { v: 1 }] },
+    { q: '¿Hacer la tarea con IA o a mano?', a: ['Con IA', { spin: { min: 6, ok: { k: 1, v: 1 }, ko: { k: -2 } } }, 'Gira: con 6+ al profe le encanta (+1 Conocimiento, +1 Vida Social); si no, te pillan (−2 Conocimiento)'], b: ['A mano', { k: 1, v: -1 }] },
+    { q: '¿Pedir los apuntes a alguien o hacerlos tú?', a: ['Pedirlos', { otro: { yo: { k: 1, m: -250 }, otro: { m: 250, v: 1 } } }, 'Le pagas $250.000 a otro jugador (que gana +1 Vida Social); tú +1 Conocimiento'], b: ['Hacerlos tú', { k: 1, v: -1 }] },
     { q: '¿Ir a la fonda universitaria o estudiar en Central?', a: ['Fonda', { v: 2, m: -50 }], b: ['Central', { k: 1 }] },
-    { q: '¿Hacer un carrete en tu depto o ir a uno?', a: ['Hacerlo en tu depto', { m: -80, v: 1, todos: { v: 1 } }, 'Tú −$80.000; todos +1 Vida Social'], b: ['Ir a uno', { v: 1 }] },
+    { q: '¿Hacer un carrete en tu depto o ir a uno?', a: ['Hacerlo en tu depto', { m: -150, v: 3, todos: { v: 1 } }, 'Tú −$150.000 y +3 Vida Social; los demás +1 Vida Social'], b: ['Ir a uno', { v: 1 }] },
   ],
   pega: [
-    { q: '¿Horas extra o irte a la hora?', a: ['Horas extra', { m: 400, v: -1 }], b: ['Irte a la hora', { v: 1 }] },
+    { q: '¿Horas extra o irte a la hora?', a: ['Horas extra', { m: 1200, v: -1 }], b: ['Irte a la hora', { v: 1 }] },
     { q: '¿Cambiarte de pega o quedarte?', a: ['Cambiarte', { spin: { min: 6, ok: { m: 600, c: 1 }, ko: { v: -1 } } }, 'Gira: con 6+ +$600.000 y un contacto; si no, −1 Vida Social'], b: ['Quedarte', { k: 1 }] },
-    { q: '¿Diplomado online o vacaciones?', a: ['Diplomado', { k: 2, m: -300 }], b: ['Vacaciones', { v: 2, m: -200 }] },
+    { q: '¿Diplomado online o vacaciones?', a: ['Diplomado', { k: 2, m: -600 }], b: ['Vacaciones', { v: 2, m: -600 }] },
     { q: '¿Asado de la pega o cumpleaños de un amigo?', a: ['Asado de la pega', { c: 1 }], b: ['Cumpleaños', { v: 2 }] },
-    { q: '¿Firmar el plano sin revisar o revisarlo de nuevo?', a: ['Firmar así nomás', { spin: { min: 5, ok: { m: 300 }, ko: { m: -500 } } }, 'Gira: con 5+ +$300.000; si no, −$500.000'], b: ['Revisarlo', { k: 1 }] },
+    { q: '¿Firmar el plano sin revisar o revisarlo de nuevo?', a: ['Firmar así nomás', { spin: { min: 5, ok: { m: 1200 }, ko: { m: -1200 } } }, 'Gira: con 5+ +$1.200.000; si no, −$1.200.000'], b: ['Revisarlo', { k: 1, m: -400 }, 'Pagas una revisión externa: +1 Conocimiento, −$400.000'] },
     { q: '¿Subcontratar a otro jugador o hacerlo tú?', a: ['Subcontratar', { otro: { yo: { m: 300 }, otro: { m: 300 } } }, 'Ambos +$300.000'], b: ['Hacerlo tú', { k: 1, v: -1 }] },
-    { q: '¿Postular a una licitación grande o a una chica?', a: ['Grande', { spin: { min: 7, ok: { m: 1000 }, ko: { m: -200 } } }, 'Gira: con 7+ +$1.000.000; si no, −$200.000'], b: ['Chica', { m: 300 }] },
+    { q: '¿Postular a una licitación grande o a una chica?', a: ['Grande', { spin: { min: 7, ok: { m: 2500 }, ko: { m: -600 } } }, 'Gira: con 7+ +$2.500.000; si no, −$600.000'], b: ['Chica', { m: 500 }] },
     { q: '¿Hacer clases en la U o descansar el fin de semana?', a: ['Hacer clases', { k: 1, m: 500 }], b: ['Descansar', { v: 2 }] },
   ],
 };
@@ -186,8 +186,8 @@ const DILEMAS = {
 // ---------- Construcción del tablero ----------
 const TIER_EFF = { alta: { spin: { min: 6, ok: { k: 2, v: 1 }, ko: { v: -1 } } }, media: { k: 1 }, baja: { k: 1, v: 1 } };
 // Decisiones: efecto inmediato del sí y del no (el no también da algo, para que sea una elección real)
-const DSI = { pareja: { v: 2 }, mascota: { v: 2 }, hermanos: { v: 1 }, casa: { v: CFG.casa.v, m: CFG.casa.m } };
-const DNO = { pareja: [{ k: 1 }, 'Más tiempo para estudiar'], mascota: [{ m: 300, k: 1 }, 'Ahorras y tienes más tiempo'], hermanos: [{ v: 1 }, 'Vives con amigos'] };
+const DSI = { pareja: { v: 2 }, mascota: { v: 2 }, hermanos: { v: 2 }, casa: { v: CFG.casa.v, m: CFG.casa.m } };
+const DNO = { pareja: [{ k: 1 }, 'Más tiempo para estudiar'], mascota: [{ m: 300, k: 1 }, 'Ahorras y tienes más tiempo'], hermanos: [{ v: 1, k: 1 }, 'Vives con amigos que estudian'] };
 function R(name, profe, tier, text) { return { type: 'ramo', name, profe, tier, text, e: TIER_EFF[tier] }; }
 function G(name, text, e) { return { type: 'ramo', name, text, e: e || { k: 1 } }; }
 function F(name, profe, dif) { return { type: 'filtro', name, profe, dif }; }
@@ -292,7 +292,7 @@ const SEG = {
     S('hito', { name: 'Asado de bienvenida', e: { v: 2 } }),
     S('ascenso', { name: 'Ascenso a Semi-senior', nivel: 1 }),
     P(), D('casa'), Q('pega'), E('gastos'), P(),
-    S('hito', { name: 'Curso de especialización', e: { m: -200, k: 2 } }),
+    S('hito', { name: 'Curso de especialización', e: { m: -700, k: 2 } }),
     S('ascenso', { name: 'Ascenso a Senior', nivel: 2 }),
     P(), E('gastos'), Q('pega'), DU(), P(),
     S('fin', { name: 'Consultora: Ing. Senior' }),
@@ -360,7 +360,7 @@ function newGame({ players, seed, timer }) {
   const s = {
     v: 2, gid: (seed >>> 0) || 1, rng: (seed >>> 0) || 1, turn: 0, round: 0, phase: 'order', timer: timer ?? 120,
     players: players.map((p, i) => ({
-      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) || p.token === 'foto' ? p.token : 'casco',
+      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) || p.token === 'avatar' ? p.token : 'casco',
       pos: BOARD.start, m: CFG.plataInicial, k: 0, v: 0, c: 0, crown: false, lucky: null,
       via: null, fin: null, becaLost: false, ayudante: false, passed: {}, fails: {},
       mencion: null, titulo: null, guia: null, pega: null, nivel: 0,
@@ -511,7 +511,7 @@ function ask(s, kind, ctx) {
       sub: (PEGAS[id].base ? `Sueldo junior ${fmt(sueldo(p, id, 0))}` : 'Sueldo variable') + (PEGAS[id].perk ? ' · ' + PEGAS[id].perk : '') })) });
   }
   if (kind === 'decision') {
-    const D = { hermanos: ['¿Vivir con tus hermanos?', `Ahorras arriendo: +${fmt(CFG.hermanos)} en cada pago, con eventos de convivencia.`],
+    const D = { hermanos: ['¿Vivir con tus hermanos?', `Ahorras arriendo: +${fmt(CFG.hermanos)} en cada pago, pero pierdes privacidad y hay eventos de convivencia.`],
       pareja: ['¿Pololear?', `+3 Vida Social, pero gastas ${fmt(-CFG.pareja)} en cada pago.`],
       mascota: ['¿Adoptar una mascota?', `+2 Vida Social, gastas ${fmt(-CFG.mascota)} en cada pago.`],
       casa: ['¿Comprar una casa?', `Pagas el pie: ${fmt(-CFG.casa.m)}. Ganas +${CFG.casa.v} Vida Social y en cada día de pago te ahorras el arriendo (+${fmt(CFG.casa.ahorro)}).`] }[ctx.kind];
@@ -548,6 +548,7 @@ const TIENDA = {
   libro: { name: 'Libro usado', icon: '📘', cost: 250, azar: true, desc: 'Gira: 6+ te da +2 📚 · si no, venía mal subrayado' },
   rifa: { name: 'Rifa del CEE', icon: '🎟️', cost: 100, azar: true, desc: 'Gira: 10 gana $2.000.000 · 8-9 gana $300.000' },
   regalo: { name: 'Regalo a un compañero', icon: '🎁', cost: 300, target: true, desc: '+1 🎉 para ti y para quien elijas' },
+  dorada: { name: 'Ruleta dorada', icon: '🎡', cost: 1500, desc: 'Tu giro de este turno es con una ruleta de 6 a 10' },
 };
 const SOCIAL = {
   apuntes: { name: 'Pasar apuntes', icon: '📒', tipo: 'ayudar', desc: 'El otro +1 📚 · tú +1 🎉' },
@@ -576,6 +577,7 @@ function doPre(s, p, a) {
     if (it.e) apply(s, p, it.e, it.name);
     if (a.id === 'libro') { n = d10(); if (n >= 6) { apply(s, p, { k: 2 }, 'libro'); text += ` Sacaste ${n}: ¡estaba buenísimo!`; } else text += ` Sacaste ${n}: venía todo mal subrayado.`; }
     if (a.id === 'rifa') { n = d10(); if (n === 10) { apply(s, p, { m: 2000 }, 'rifa'); text += ` Sacaste ${n}: ¡ganaste el premio mayor!`; } else if (n >= 8) { apply(s, p, { m: 300 }, 'rifa'); text += ` Sacaste ${n}: premio de consuelo.`; } else text += ` Sacaste ${n}: nada esta vez.`; }
+    if (a.id === 'dorada') { p.dorada = true; text += ' Este turno giras con la ruleta dorada (6 a 10).'; }
     if (o) { apply(s, p, { v: 1 }, 'regalo'); apply(s, o, { v: 1 }, `regalo de ${p.name}`); text += ` Se lo diste a ${o.name}.`; }
     log(s, `${p.name} compró ${it.name}${o ? ' para ' + o.name : ''}.`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: `${it.icon} Tienda`, text, dice: n });
@@ -638,7 +640,12 @@ function doSpin(s, p) {
     } else { s.turn++; s.pending = { kind: 'spin', reason: 'orden', label: 'Girar para el orden' }; }
     return;
   }
-  fx(s, { kind: 'spin', pid: p.id, n, reason: P.reason });
+  let wheel = 'normal';
+  if (P.reason === 'move') {
+    if (p.dorada) { n = 6 + Math.floor(rngNext(s) * 5); wheel = 'dorada'; p.dorada = false; }
+    else if (p.mencion) { n = 1 + Math.floor(rngNext(s) * 5); wheel = 'corta'; } // vida profesional: pasos más cortos
+  }
+  fx(s, { kind: 'spin', pid: p.id, n, reason: P.reason, wheel });
   lucky(s, p, n);
   if (P.reason === 'move') {
     let steps = n; const why = [];
@@ -768,7 +775,7 @@ function land(s, p, n, carry) {
     case 'evento': return drawCard(s, p, n.deck);
     case 'dilema': { const idx = pickI(s, DILEMAS[n.deck].length); return ask(s, 'dilema', { deck: n.deck, idx }); }
     case 'duelo': return ask(s, 'otro', n.work
-      ? { title: 'Licitación', text: 'Compites con otro jugador por el mismo proyecto. Ambos giran: el más alto gana $500.000 y el otro pierde $100.000.', duelo: n.id }
+      ? { title: 'Licitación', text: 'Compites con otro jugador por el mismo proyecto. Ambos giran: el más alto gana $800.000 y el otro pierde $600.000.', duelo: n.id }
       : { title: 'Duelo de certamen', text: 'Desafía a otro jugador: ambos giran. El más alto gana +2 Conocimiento y el otro pierde 1 Vida Social.', duelo: n.id });
     case 'decision': {
       if (p[n.kind]) return endTurn(s);
@@ -824,7 +831,7 @@ function umbralFiltro(s, p, n) {
   let need = CFG.umbral[n.dif]; const mods = [{ i: '🎯', v: need, l: `Base (dificultad ${n.dif})` }];
   const add = (i, v, l) => { need += v; mods.push({ i, v, l }); };
   const ch = p.cambio && p.cambio[n.id];
-  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], `Cambio de profe: ahora lo dicta ${ch.prof} (exigencia ${ch.dif})`);
+  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], `Cambio de profe${ch.prof ? ': ahora lo dicta ' + ch.prof : ''} (exigencia ${ch.dif})`);
   const b = bono(p); if (b) add('📚', -b, 'Bono por Conocimiento');
   const bv = bonoVS(p); if (bv) add('🎉', -bv, 'Grupo de estudio (Vida Social)');
   if (p.fin === 'trabajando' && estudiando(p)) add('💼', 1, 'Estudias trabajando');
@@ -854,6 +861,7 @@ function rendir(s, p, n, carry, retry) {
   const node = NODE(p.stuck.node); const u = umbralFiltro(s, p, node);
   if ((p.fails[node.id] || 0) >= 2) apply(s, p, { m: -CFG.carta, v: -1 }, 'carta');
   if (n >= u.need) {
+    if (p.k > 4) apply(s, p, { k: -CFG.borron }, 'borrón post-certamen: se te olvidó la mitad');
     p.passed[node.id] = true; p.stuck = null;
     log(s, `${p.name} aprobó ${node.name} con un ${nota(n, u.need)}.`, p.id);
     apply(s, p, { v: 1 }, 'carrete post-certamen');
@@ -871,7 +879,12 @@ function rendir(s, p, n, carry, retry) {
     if (rngNext(s) < CFG.cambioRamo) {
       const curProf = (p.cambio && p.cambio[node.id] && p.cambio[node.id].prof) || node.profe;
       const men = curProf && Object.keys(PROFES_MEN).find(m => ['alta', 'media', 'baja'].some(t => (PROFES_MEN[m][t] || []).includes(node.profe)));
-      if (men) {
+      if (!men) { // ramo sin profe conocido: solo se anuncia el cambio, sin nombre
+        const L = ['baja', 'media', 'alta'], before = (p.cambio && p.cambio[node.id] && p.cambio[node.id].dif) || node.dif;
+        const dif = L[pickI(s, 3)];
+        (p.cambio = p.cambio || {})[node.id] = { dif, by: 'profe', prof: null };
+        cambio = { node, prof: null, dif, before };
+      } else {
         const pool = ['alta', 'media', 'baja'].flatMap(t => (PROFES_MEN[men][t] || []).map(x => ({ prof: x, dif: t }))).filter(x => x.prof !== curProf);
         if (pool.length) {
           const pick = pool[pickI(s, pool.length)];
@@ -885,8 +898,8 @@ function rendir(s, p, n, carry, retry) {
     fx(s, { kind: 'card', pid: p.id, title: `Reprobaste ${node.name}`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)}: no alcanzó para el 4,0.${extra}`, eff: 'Lo intentas de nuevo el próximo turno' });
     if (cambio) {
       const L = ['baja', 'media', 'alta'], d = L.indexOf(cambio.dif) - L.indexOf(cambio.before), u2 = umbralFiltro(s, p, node);
-      log(s, `Cambio de profe en ${node.name} para ${p.name}: ahora lo dicta ${cambio.prof} (exigencia ${cambio.dif}).`, p.id);
-      fx(s, { kind: 'card', pid: p.id, title: `🔄 Cambio de profe en ${node.name}`, cambio: { prof: cambio.prof, dif: cambio.dif, d }, text: `Para tu próximo intento el ramo lo dicta ${cambio.prof}, con exigencia ${cambio.dif}. ${d < 0 ? '¡Te salvaste: queda más fácil!' : d > 0 ? 'Mala suerte: queda más difícil.' : 'Mismo nivel de exigencia, otro estilo.'}`, need: u2.need, mods: u2.mods, wait: true });
+      log(s, `Cambio de profe en ${node.name} para ${p.name}${cambio.prof ? ': ahora lo dicta ' + cambio.prof : ''} (exigencia ${cambio.dif}).`, p.id);
+      fx(s, { kind: 'card', pid: p.id, title: `🔄 Cambio de profe en ${node.name}`, cambio: { prof: cambio.prof, dif: cambio.dif, d }, text: `Para tu próximo intento el ramo lo dicta ${cambio.prof || 'otro profe'}, con exigencia ${cambio.dif}. ${d < 0 ? '¡Te salvaste: queda más fácil!' : d > 0 ? 'Mala suerte: queda más difícil.' : 'Mismo nivel de exigencia, otro estilo.'}`, need: u2.need, mods: u2.mods, wait: true });
     }
   }
   endTurn(s);
@@ -932,7 +945,7 @@ function duelo(s, p, o, node) {
   if (pa === pb) { apply(s, p, { k: 1 }, title); apply(s, o, { k: 1 }, title); eff = 'Empate: ambos +1 Conocimiento'; }
   else {
     const [w, l] = pa > pb ? [p, o] : [o, p];
-    if (work) { apply(s, w, { m: 500 }, title); apply(s, l, { m: -100 }, title); eff = `${w.name} gana $500.000; ${l.name} pierde $100.000`; }
+    if (work) { apply(s, w, { m: 800 }, title); apply(s, l, { m: -600 }, title); eff = `${w.name} gana $800.000; ${l.name} pierde $600.000`; }
     else { apply(s, w, { k: 2 }, title); apply(s, l, { v: -1 }, title); eff = `${w.name} +2 Conocimiento; ${l.name} −1 Vida Social`; }
   }
   log(s, `${title}: ${txt}`, p.id);
@@ -1141,8 +1154,8 @@ function startEvent(s, k) {
     case 'temporal': s.ev.act.temporal = { end: r + 1 }; for (const p of s.players) if (!p.finished && p.mencion === 'hid') apply(s, p, { k: 1 }, 'medición de caudales'); text = 'Esta ronda todos avanzan 1 casilla menos. Los de Hidráulica ganan +1 Conocimiento midiendo caudales.'; break;
     case 'inflacion': {
       const t = s.players.filter(p => !p.finished && p.pega);
-      for (const p of t) apply(s, p, { m: -800 }, 'alza del costo de la vida');
-      text = t.length ? `Subieron el arriendo, la luz y el supermercado: los que trabajan pagan $800.000 (${t.map(p => p.name).join(', ')}).` : 'Subieron los precios, pero como nadie trabaja todavía, por ahora no afecta a nadie.';
+      for (const p of t) apply(s, p, { m: -1300 }, 'alza del costo de la vida');
+      text = t.length ? `Subieron el arriendo, la luz y el supermercado: los que trabajan pagan $1.300.000 (${t.map(p => p.name).join(', ')}).` : 'Subieron los precios, pero como nadie trabaja todavía, por ahora no afecta a nadie.';
       break;
     }
     case 'becaEx': {

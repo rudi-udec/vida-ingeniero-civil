@@ -94,7 +94,7 @@ header.top h1 { font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; ove
 .chip.warn { background: #ffb3a8; }
 .topbtn { border: 2px solid var(--tinta); background: #fff; border-radius: 10px; padding: 4px 9px; font-weight: 700; font-size: 13px; }
 .main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: 0; min-width: 0; }
-#boardWrap { overflow: auto; min-height: 0; background: #2b5a3a; position: relative; scroll-behavior: smooth; }
+#boardWrap { overflow: auto; overflow-x: hidden; min-height: 0; background: #2b5a3a; position: relative; scroll-behavior: smooth; }
 #board { display: block; width: 100%; max-width: 660px; margin: 0 auto; }
 #panel { background: var(--papel); border-top: 3px solid var(--tinta); display: grid; gap: 8px; padding: 10px 12px 12px; max-height: 46vh; overflow: auto; }
 @media (min-width: 900px) {
@@ -173,14 +173,28 @@ header.top h1 { font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; ove
 .cambioTag { display: flex; gap: 10px; align-items: center; justify-content: center; background: #fff3cf; border: 2.5px solid var(--tinta); border-radius: 14px; padding: 8px 14px; animation: pop .35s; }
 .cambioTag .em { font-size: 34px; animation: wob .6s; } .cambioTag b { display: block; font-size: 18px; } .cambioTag small { font-weight: 700; }
 .cambioTag.ok { background: #c9f0d3; } .cambioTag.ko { background: #ffd3cc; }
-.needN.dice { background: #e7f1fb; }
+.needN.dice { background: #f1ecff; }
+#spinLayer[data-w="accion"] .spinBox { background: #f1ecff; border-color: #6a4fb3; }
+#spinLayer[data-w="dorada"] .spinBox { background: #fff1b8; box-shadow: 0 0 0 4px #e3a400, 0 8px 0 var(--tinta); }
+#spinLayer[data-w="corta"] .spinBox { background: #eaf6fb; }
+.avEd { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: start; }
+.avPrev { background: #fff7e0; border: 2.5px solid var(--tinta); border-radius: 18px; display: grid; place-items: center; padding: 8px 0 0; position: sticky; top: 0; overflow: hidden; }
+.avOpts { display: grid; gap: 8px; max-height: 52vh; overflow: auto; padding-right: 4px; }
+.avRow { display: grid; gap: 4px; } .avLab { font-weight: 700; font-size: 13px; }
+.avChips { display: flex; flex-wrap: wrap; gap: 5px; }
+.avChip { border: 2px solid var(--tinta); background: #fff; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--tinta); }
+.avChip.on { background: #ffc23c; box-shadow: 0 2px 0 var(--tinta); }
+.avChip.sw { width: 30px; height: 30px; padding: 0; }
+.avChip.sw.on { outline: 3px solid var(--tinta); outline-offset: 2px; }
+@media (max-width: 480px) { .avEd { grid-template-columns: minmax(0, 1fr); } .avPrev { position: static; } .avPrev svg { width: 110px; height: 132px; } .avOpts { max-height: none; } }
 .deco { position: absolute; top: 0; z-index: 3; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 18px; }
 .deco .dprof { display: grid; justify-items: center; gap: 4px; animation: mjIn .5s; }
 .deco.hidden, .deco .dsay.hidden { display: none; }
 .deco .dsay { background: #fff; border: 2px solid #1d2430; border-radius: 12px; padding: 5px 8px; font-size: 12px; font-weight: 600; max-width: 150px; text-align: center; box-shadow: 0 3px 0 #1d2430; animation: pop .25s; }
 .deco .dprops { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 26px; opacity: .9; }
 .deco .dprops span { animation: ujBob 2.4s ease-in-out infinite; display: inline-block; }
-.deco .dname { font-size: 11px; font-weight: 700; color: #f5efe0; }
+.deco .dname { font-size: 11px; font-weight: 700; color: #1d2430; background: #fff7e0; border: 1.5px solid #1d2430; border-radius: 999px; padding: 1px 8px; }
+.deco .dprof svg { border: 2.5px solid #1d2430; border-radius: 12px; background: #f5efe0; box-shadow: 0 3px 0 #1d2430; }
 .needN { font-family: 'Bowlby One', sans-serif; font-size: 30px; background: #ffc23c; border: 3px solid var(--tinta); border-radius: 14px; padding: 2px 16px; }
 .mods { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .mod { display: inline-flex; gap: 3px; align-items: center; font-weight: 800; border: 2px solid var(--tinta); border-radius: 999px; padding: 2px 10px; background: #fff; font-size: 15px; }
@@ -294,12 +308,19 @@ input[type=range] { width: 100%; accent-color: #1d2430; }
         <button class="btn primary big" type="button" id="nameGo">¡A matricularse! ▶</button>
         <div class="err" id="nameErr"></div>
       </div>
+      <!-- Paso 1b: personaje -->
+      <div id="stepAv" class="step hidden">
+        <div class="hello" id="avHello">Arma tu personaje</div>
+        <div id="avEdStep"></div>
+        <label class="check"><input type="checkbox" id="avUse" checked> Jugar con este personaje como pieza</label>
+        <div class="row"><button class="linkbtn" type="button" id="avBack">← Nombre</button><button class="btn primary big" type="button" id="avGo">Listo ▶</button></div>
+      </div>
       <!-- Paso 2: modo -->
       <div id="stepMode" class="step hidden">
         <div class="hello" id="helloTxt"></div>
         <button class="modeBtn" type="button" id="modeLocal"><span class="mi">📱</span><span><b>Jugar en este dispositivo</b><small>Se pasan el celular o compu en cada turno. Pueden sumar bots.</small></span></button>
         <button class="modeBtn" type="button" id="modeOnline"><span class="mi">🌐</span><span><b>Jugar online</b><small id="onlineSub">Crea una sala y comparte el código con tus amigos.</small></span></button>
-        <div class="row"><button class="linkbtn" type="button" id="backName">← Cambiar nombre</button><button class="btn" id="setBtn2" type="button">🔊 Sonido</button></div>
+        <div class="row"><button class="linkbtn" type="button" id="backName">← Cambiar personaje</button><button class="btn" id="setBtn2" type="button">🔊 Sonido</button></div>
       </div>
       <!-- Paso 3a: local -->
       <div id="stepLocal" class="step hidden">
@@ -420,17 +441,17 @@ const fmt = n => (n < 0 ? '−' : '') + '$' + Math.round(Math.abs(n) * 1000).toL
 // ---------- Números del juego (calibrables) ----------
 const CFG = {
   umbral: { baja: 3, media: 5, alta: 7 },
-  bonoCada: 4, bonoMax: 3, bonoVSCada: 7, bonoVSMax: 2, cambioRamo: 0.5,
+  bonoCada: 4, bonoMax: 3, borron: 1, ruletaDorada: 1500, bonoVSCada: 7, bonoVSMax: 2, cambioRamo: 0.5,
   plataInicial: 200, familiaExtra: 400,
   pagoEstudio: { trabajando: 1700, beca: 700, familia: 500, becaPerdida: 200 },
   ayudantePago: 300, ayudanteMinK: 8,
-  pareja: -150, mascota: -80, hermanos: 200,
+  pareja: -150, mascota: -80, hermanos: 400,
   carta: 150,
   mechon: { plata: 500, k: 1 }, compTurno: 1100,
   suerte: 150,
   sueldoMult: 2, nivelSueldo: [1, 1.4, 1.8], magister: 300, contacto: 100,
   ascenso: [6, 7],
-  plataPorPunto: 680, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
+  plataPorPunto: 850, bonoPrimero: 5, bonoCorona: 1, bonoLider: 3, bonoMulti: 2,
   liderPlata: 150,
   conv: { m: 300, k: 2 },
   rondasFinales: 3,
@@ -532,16 +553,16 @@ const DECKS = {
     { t: 'Terreno de Geomática con lluvia penquista', e: { v: -1 } },
   ],
   gastos: [
-    { t: 'Reparación sorpresa del auto', e: { m: -800 } },
-    { t: 'Se rompió el calefont en pleno invierno', e: { m: -500, v: -1 } },
-    { t: 'Un familiar se enfermó', d: 'Ayudas con los gastos médicos.', e: { m: -1200, v: -1 } },
-    { t: 'Matrimonio de un amigo: regalo y traje', e: { m: -400, v: 2 } },
-    { t: 'Tratamiento en el dentista', e: { m: -600 } },
-    { t: 'Se acumularon las cuentas de la casa', e: { m: -700 } },
-    { t: 'Multa de tránsito', e: { m: -300 } },
-    { t: 'Viaje familiar al sur', e: { m: -1000, v: 3 } },
-    { t: 'Entraron a robar al depto', e: { m: -900, v: -1 } },
-    { t: 'Le prestas plata a otro jugador', d: 'Tú −$300.000 y +1 Vida Social; el otro +$300.000.', e: { otro: { yo: { m: -300, v: 1 }, otro: { m: 300 } } } },
+    { t: 'Reparación sorpresa del auto', e: { m: -1300 } },
+    { t: 'Se rompió el calefont en pleno invierno', e: { m: -800, v: -1 } },
+    { t: 'Un familiar se enfermó', d: 'Ayudas con los gastos médicos.', e: { m: -1900, v: -1 } },
+    { t: 'Matrimonio de un amigo: regalo y traje', e: { m: -600, v: 2 } },
+    { t: 'Tratamiento en el dentista', e: { m: -1000 } },
+    { t: 'Se acumularon las cuentas de la casa', e: { m: -1100 } },
+    { t: 'Multa de tránsito', e: { m: -500 } },
+    { t: 'Viaje familiar al sur', e: { m: -1600, v: 3 } },
+    { t: 'Entraron a robar al depto', e: { m: -1400, v: -1 } },
+    { t: 'Le prestas plata a otro jugador', d: 'Tú −$500.000 y +1 Vida Social; el otro +$500.000.', e: { otro: { yo: { m: -500, v: 1 }, otro: { m: 500 } } } },
   ],
   pega: [
     { t: 'Ganaste una licitación', e: { m: 600 } },
@@ -561,26 +582,26 @@ const DECKS = {
 const DILEMAS = {
   estu: [
     { q: '¿Estudiar para el certamen o ir a carretear?', a: ['Estudiar', { k: 2, v: -1 }], b: ['Carretear', { v: 2, k: -1 }] },
-    { q: '¿Dormir 5 minutos más o llegar con sueño?', a: ['Dormir 5 minutos más', { spin: { min: 5, ok: { v: 1 }, ko: {} } }, 'Gira: con 5+ llegas igual (+1 Vida Social); si no, no pasa nada'], b: ['Llegar con sueño', { k: 1, v: -1 }] },
+    { q: '¿Dormir 5 minutos más o llegar con sueño?', a: ['Dormir 5 minutos más', { spin: { min: 5, ok: { v: 1 }, ko: { k: -1 } } }, 'Gira: con 5+ llegas igual (+1 Vida Social); si no, −1 Conocimiento'], b: ['Llegar con sueño', { k: 1, v: -1 }] },
     { q: '¿Almorzar en Los Patos o traer colación?', a: ['Los Patos', { v: 1, m: -30 }], b: ['Colación', { m: 150 }] },
     { q: '¿Hacer el informe solo o con alguien?', a: ['Solo', { k: 2, v: -1 }], b: ['Con otro jugador', { otro: { yo: { k: 1, v: 1 }, otro: { k: 1, v: 1 } } }, 'Ambos +1 Conocimiento y +1 Vida Social'] },
-    { q: '¿Ir a la ayudantía o al partido?', a: ['Ayudantía', { k: 1 }], b: ['Partido', { v: 2, m: -20 }] },
-    { q: '¿Ramo de verano o vacaciones?', a: ['Ramo de verano', { k: 1, m: -100 }], b: ['Vacaciones', { v: 2, m: -150 }] },
-    { q: '¿Pega de verano o descansar?', a: ['Pega de verano', { m: 800, k: 1, v: -1 }], b: ['Descansar', { v: 1 }] },
-    { q: '¿Preguntar en clase o quedarte callado?', a: ['Preguntar', { spin: { min: 5, ok: { k: 2 }, ko: { v: -1 } } }, 'Gira: con 5+ +2 Conocimiento; si no, −1 Vida Social'], b: ['Quedarte callado', {}] },
-    { q: '¿Hacer la tarea con IA o a mano?', a: ['Con IA', { spin: { min: 5, ok: { k: 1, v: 1 }, ko: { k: -1 } } }, 'Gira: con 5+ al profe le encanta; si no, te pillan'], b: ['A mano', { k: 1, v: -1 }] },
-    { q: '¿Pedir los apuntes a alguien o hacerlos tú?', a: ['Pedirlos', { otro: { yo: { k: 1, m: -50 }, otro: { m: 50, v: 1 } } }, 'Le pagas $50.000 a otro jugador; tú +1 Conocimiento'], b: ['Hacerlos tú', { k: 1, v: -1 }] },
+    { q: '¿Ir a la ayudantía o al partido?', a: ['Ayudantía', { k: 2, v: -1 }], b: ['Partido', { v: 2, m: -20 }] },
+    { q: '¿Ramo de verano o vacaciones?', a: ['Ramo de verano', { k: 2, v: -1, m: -100 }], b: ['Vacaciones', { v: 2, m: -150 }] },
+    { q: '¿Pega de verano o descansar?', a: ['Pega de verano', { m: 1200, k: 1, v: -1 }], b: ['Descansar', { v: 2 }] },
+    { q: '¿Preguntar en clase o quedarte callado?', a: ['Preguntar', { spin: { min: 6, ok: { k: 2 }, ko: { v: -1, k: -1 } } }, 'Gira: con 6+ +2 Conocimiento; si no, quedas en ridículo: −1 Vida Social y −1 Conocimiento'], b: ['Quedarte callado', { v: 1 }] },
+    { q: '¿Hacer la tarea con IA o a mano?', a: ['Con IA', { spin: { min: 6, ok: { k: 1, v: 1 }, ko: { k: -2 } } }, 'Gira: con 6+ al profe le encanta (+1 Conocimiento, +1 Vida Social); si no, te pillan (−2 Conocimiento)'], b: ['A mano', { k: 1, v: -1 }] },
+    { q: '¿Pedir los apuntes a alguien o hacerlos tú?', a: ['Pedirlos', { otro: { yo: { k: 1, m: -250 }, otro: { m: 250, v: 1 } } }, 'Le pagas $250.000 a otro jugador (que gana +1 Vida Social); tú +1 Conocimiento'], b: ['Hacerlos tú', { k: 1, v: -1 }] },
     { q: '¿Ir a la fonda universitaria o estudiar en Central?', a: ['Fonda', { v: 2, m: -50 }], b: ['Central', { k: 1 }] },
-    { q: '¿Hacer un carrete en tu depto o ir a uno?', a: ['Hacerlo en tu depto', { m: -80, v: 1, todos: { v: 1 } }, 'Tú −$80.000; todos +1 Vida Social'], b: ['Ir a uno', { v: 1 }] },
+    { q: '¿Hacer un carrete en tu depto o ir a uno?', a: ['Hacerlo en tu depto', { m: -150, v: 3, todos: { v: 1 } }, 'Tú −$150.000 y +3 Vida Social; los demás +1 Vida Social'], b: ['Ir a uno', { v: 1 }] },
   ],
   pega: [
-    { q: '¿Horas extra o irte a la hora?', a: ['Horas extra', { m: 400, v: -1 }], b: ['Irte a la hora', { v: 1 }] },
+    { q: '¿Horas extra o irte a la hora?', a: ['Horas extra', { m: 1200, v: -1 }], b: ['Irte a la hora', { v: 1 }] },
     { q: '¿Cambiarte de pega o quedarte?', a: ['Cambiarte', { spin: { min: 6, ok: { m: 600, c: 1 }, ko: { v: -1 } } }, 'Gira: con 6+ +$600.000 y un contacto; si no, −1 Vida Social'], b: ['Quedarte', { k: 1 }] },
-    { q: '¿Diplomado online o vacaciones?', a: ['Diplomado', { k: 2, m: -300 }], b: ['Vacaciones', { v: 2, m: -200 }] },
+    { q: '¿Diplomado online o vacaciones?', a: ['Diplomado', { k: 2, m: -600 }], b: ['Vacaciones', { v: 2, m: -600 }] },
     { q: '¿Asado de la pega o cumpleaños de un amigo?', a: ['Asado de la pega', { c: 1 }], b: ['Cumpleaños', { v: 2 }] },
-    { q: '¿Firmar el plano sin revisar o revisarlo de nuevo?', a: ['Firmar así nomás', { spin: { min: 5, ok: { m: 300 }, ko: { m: -500 } } }, 'Gira: con 5+ +$300.000; si no, −$500.000'], b: ['Revisarlo', { k: 1 }] },
+    { q: '¿Firmar el plano sin revisar o revisarlo de nuevo?', a: ['Firmar así nomás', { spin: { min: 5, ok: { m: 1200 }, ko: { m: -1200 } } }, 'Gira: con 5+ +$1.200.000; si no, −$1.200.000'], b: ['Revisarlo', { k: 1, m: -400 }, 'Pagas una revisión externa: +1 Conocimiento, −$400.000'] },
     { q: '¿Subcontratar a otro jugador o hacerlo tú?', a: ['Subcontratar', { otro: { yo: { m: 300 }, otro: { m: 300 } } }, 'Ambos +$300.000'], b: ['Hacerlo tú', { k: 1, v: -1 }] },
-    { q: '¿Postular a una licitación grande o a una chica?', a: ['Grande', { spin: { min: 7, ok: { m: 1000 }, ko: { m: -200 } } }, 'Gira: con 7+ +$1.000.000; si no, −$200.000'], b: ['Chica', { m: 300 }] },
+    { q: '¿Postular a una licitación grande o a una chica?', a: ['Grande', { spin: { min: 7, ok: { m: 2500 }, ko: { m: -600 } } }, 'Gira: con 7+ +$2.500.000; si no, −$600.000'], b: ['Chica', { m: 500 }] },
     { q: '¿Hacer clases en la U o descansar el fin de semana?', a: ['Hacer clases', { k: 1, m: 500 }], b: ['Descansar', { v: 2 }] },
   ],
 };
@@ -588,8 +609,8 @@ const DILEMAS = {
 // ---------- Construcción del tablero ----------
 const TIER_EFF = { alta: { spin: { min: 6, ok: { k: 2, v: 1 }, ko: { v: -1 } } }, media: { k: 1 }, baja: { k: 1, v: 1 } };
 // Decisiones: efecto inmediato del sí y del no (el no también da algo, para que sea una elección real)
-const DSI = { pareja: { v: 2 }, mascota: { v: 2 }, hermanos: { v: 1 }, casa: { v: CFG.casa.v, m: CFG.casa.m } };
-const DNO = { pareja: [{ k: 1 }, 'Más tiempo para estudiar'], mascota: [{ m: 300, k: 1 }, 'Ahorras y tienes más tiempo'], hermanos: [{ v: 1 }, 'Vives con amigos'] };
+const DSI = { pareja: { v: 2 }, mascota: { v: 2 }, hermanos: { v: 2 }, casa: { v: CFG.casa.v, m: CFG.casa.m } };
+const DNO = { pareja: [{ k: 1 }, 'Más tiempo para estudiar'], mascota: [{ m: 300, k: 1 }, 'Ahorras y tienes más tiempo'], hermanos: [{ v: 1, k: 1 }, 'Vives con amigos que estudian'] };
 function R(name, profe, tier, text) { return { type: 'ramo', name, profe, tier, text, e: TIER_EFF[tier] }; }
 function G(name, text, e) { return { type: 'ramo', name, text, e: e || { k: 1 } }; }
 function F(name, profe, dif) { return { type: 'filtro', name, profe, dif }; }
@@ -694,7 +715,7 @@ const SEG = {
     S('hito', { name: 'Asado de bienvenida', e: { v: 2 } }),
     S('ascenso', { name: 'Ascenso a Semi-senior', nivel: 1 }),
     P(), D('casa'), Q('pega'), E('gastos'), P(),
-    S('hito', { name: 'Curso de especialización', e: { m: -200, k: 2 } }),
+    S('hito', { name: 'Curso de especialización', e: { m: -700, k: 2 } }),
     S('ascenso', { name: 'Ascenso a Senior', nivel: 2 }),
     P(), E('gastos'), Q('pega'), DU(), P(),
     S('fin', { name: 'Consultora: Ing. Senior' }),
@@ -762,7 +783,7 @@ function newGame({ players, seed, timer }) {
   const s = {
     v: 2, gid: (seed >>> 0) || 1, rng: (seed >>> 0) || 1, turn: 0, round: 0, phase: 'order', timer: timer ?? 120,
     players: players.map((p, i) => ({
-      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) || p.token === 'foto' ? p.token : 'casco',
+      id: 'p' + i, name: p.name, bot: !!p.bot, color: COLORS[i % COLORS.length], token: TOKENS.includes(p.token) || p.token === 'avatar' ? p.token : 'casco',
       pos: BOARD.start, m: CFG.plataInicial, k: 0, v: 0, c: 0, crown: false, lucky: null,
       via: null, fin: null, becaLost: false, ayudante: false, passed: {}, fails: {},
       mencion: null, titulo: null, guia: null, pega: null, nivel: 0,
@@ -913,7 +934,7 @@ function ask(s, kind, ctx) {
       sub: (PEGAS[id].base ? `Sueldo junior ${fmt(sueldo(p, id, 0))}` : 'Sueldo variable') + (PEGAS[id].perk ? ' · ' + PEGAS[id].perk : '') })) });
   }
   if (kind === 'decision') {
-    const D = { hermanos: ['¿Vivir con tus hermanos?', `Ahorras arriendo: +${fmt(CFG.hermanos)} en cada pago, con eventos de convivencia.`],
+    const D = { hermanos: ['¿Vivir con tus hermanos?', `Ahorras arriendo: +${fmt(CFG.hermanos)} en cada pago, pero pierdes privacidad y hay eventos de convivencia.`],
       pareja: ['¿Pololear?', `+3 Vida Social, pero gastas ${fmt(-CFG.pareja)} en cada pago.`],
       mascota: ['¿Adoptar una mascota?', `+2 Vida Social, gastas ${fmt(-CFG.mascota)} en cada pago.`],
       casa: ['¿Comprar una casa?', `Pagas el pie: ${fmt(-CFG.casa.m)}. Ganas +${CFG.casa.v} Vida Social y en cada día de pago te ahorras el arriendo (+${fmt(CFG.casa.ahorro)}).`] }[ctx.kind];
@@ -950,6 +971,7 @@ const TIENDA = {
   libro: { name: 'Libro usado', icon: '📘', cost: 250, azar: true, desc: 'Gira: 6+ te da +2 📚 · si no, venía mal subrayado' },
   rifa: { name: 'Rifa del CEE', icon: '🎟️', cost: 100, azar: true, desc: 'Gira: 10 gana $2.000.000 · 8-9 gana $300.000' },
   regalo: { name: 'Regalo a un compañero', icon: '🎁', cost: 300, target: true, desc: '+1 🎉 para ti y para quien elijas' },
+  dorada: { name: 'Ruleta dorada', icon: '🎡', cost: 1500, desc: 'Tu giro de este turno es con una ruleta de 6 a 10' },
 };
 const SOCIAL = {
   apuntes: { name: 'Pasar apuntes', icon: '📒', tipo: 'ayudar', desc: 'El otro +1 📚 · tú +1 🎉' },
@@ -978,6 +1000,7 @@ function doPre(s, p, a) {
     if (it.e) apply(s, p, it.e, it.name);
     if (a.id === 'libro') { n = d10(); if (n >= 6) { apply(s, p, { k: 2 }, 'libro'); text += ` Sacaste ${n}: ¡estaba buenísimo!`; } else text += ` Sacaste ${n}: venía todo mal subrayado.`; }
     if (a.id === 'rifa') { n = d10(); if (n === 10) { apply(s, p, { m: 2000 }, 'rifa'); text += ` Sacaste ${n}: ¡ganaste el premio mayor!`; } else if (n >= 8) { apply(s, p, { m: 300 }, 'rifa'); text += ` Sacaste ${n}: premio de consuelo.`; } else text += ` Sacaste ${n}: nada esta vez.`; }
+    if (a.id === 'dorada') { p.dorada = true; text += ' Este turno giras con la ruleta dorada (6 a 10).'; }
     if (o) { apply(s, p, { v: 1 }, 'regalo'); apply(s, o, { v: 1 }, `regalo de ${p.name}`); text += ` Se lo diste a ${o.name}.`; }
     log(s, `${p.name} compró ${it.name}${o ? ' para ' + o.name : ''}.`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: `${it.icon} Tienda`, text, dice: n });
@@ -1040,7 +1063,12 @@ function doSpin(s, p) {
     } else { s.turn++; s.pending = { kind: 'spin', reason: 'orden', label: 'Girar para el orden' }; }
     return;
   }
-  fx(s, { kind: 'spin', pid: p.id, n, reason: P.reason });
+  let wheel = 'normal';
+  if (P.reason === 'move') {
+    if (p.dorada) { n = 6 + Math.floor(rngNext(s) * 5); wheel = 'dorada'; p.dorada = false; }
+    else if (p.mencion) { n = 1 + Math.floor(rngNext(s) * 5); wheel = 'corta'; } // vida profesional: pasos más cortos
+  }
+  fx(s, { kind: 'spin', pid: p.id, n, reason: P.reason, wheel });
   lucky(s, p, n);
   if (P.reason === 'move') {
     let steps = n; const why = [];
@@ -1170,7 +1198,7 @@ function land(s, p, n, carry) {
     case 'evento': return drawCard(s, p, n.deck);
     case 'dilema': { const idx = pickI(s, DILEMAS[n.deck].length); return ask(s, 'dilema', { deck: n.deck, idx }); }
     case 'duelo': return ask(s, 'otro', n.work
-      ? { title: 'Licitación', text: 'Compites con otro jugador por el mismo proyecto. Ambos giran: el más alto gana $500.000 y el otro pierde $100.000.', duelo: n.id }
+      ? { title: 'Licitación', text: 'Compites con otro jugador por el mismo proyecto. Ambos giran: el más alto gana $800.000 y el otro pierde $600.000.', duelo: n.id }
       : { title: 'Duelo de certamen', text: 'Desafía a otro jugador: ambos giran. El más alto gana +2 Conocimiento y el otro pierde 1 Vida Social.', duelo: n.id });
     case 'decision': {
       if (p[n.kind]) return endTurn(s);
@@ -1226,7 +1254,7 @@ function umbralFiltro(s, p, n) {
   let need = CFG.umbral[n.dif]; const mods = [{ i: '🎯', v: need, l: `Base (dificultad ${n.dif})` }];
   const add = (i, v, l) => { need += v; mods.push({ i, v, l }); };
   const ch = p.cambio && p.cambio[n.id];
-  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], `Cambio de profe: ahora lo dicta ${ch.prof} (exigencia ${ch.dif})`);
+  if (ch) add('🔄', CFG.umbral[ch.dif] - CFG.umbral[n.dif], `Cambio de profe${ch.prof ? ': ahora lo dicta ' + ch.prof : ''} (exigencia ${ch.dif})`);
   const b = bono(p); if (b) add('📚', -b, 'Bono por Conocimiento');
   const bv = bonoVS(p); if (bv) add('🎉', -bv, 'Grupo de estudio (Vida Social)');
   if (p.fin === 'trabajando' && estudiando(p)) add('💼', 1, 'Estudias trabajando');
@@ -1256,6 +1284,7 @@ function rendir(s, p, n, carry, retry) {
   const node = NODE(p.stuck.node); const u = umbralFiltro(s, p, node);
   if ((p.fails[node.id] || 0) >= 2) apply(s, p, { m: -CFG.carta, v: -1 }, 'carta');
   if (n >= u.need) {
+    if (p.k > 4) apply(s, p, { k: -CFG.borron }, 'borrón post-certamen: se te olvidó la mitad');
     p.passed[node.id] = true; p.stuck = null;
     log(s, `${p.name} aprobó ${node.name} con un ${nota(n, u.need)}.`, p.id);
     apply(s, p, { v: 1 }, 'carrete post-certamen');
@@ -1273,7 +1302,12 @@ function rendir(s, p, n, carry, retry) {
     if (rngNext(s) < CFG.cambioRamo) {
       const curProf = (p.cambio && p.cambio[node.id] && p.cambio[node.id].prof) || node.profe;
       const men = curProf && Object.keys(PROFES_MEN).find(m => ['alta', 'media', 'baja'].some(t => (PROFES_MEN[m][t] || []).includes(node.profe)));
-      if (men) {
+      if (!men) { // ramo sin profe conocido: solo se anuncia el cambio, sin nombre
+        const L = ['baja', 'media', 'alta'], before = (p.cambio && p.cambio[node.id] && p.cambio[node.id].dif) || node.dif;
+        const dif = L[pickI(s, 3)];
+        (p.cambio = p.cambio || {})[node.id] = { dif, by: 'profe', prof: null };
+        cambio = { node, prof: null, dif, before };
+      } else {
         const pool = ['alta', 'media', 'baja'].flatMap(t => (PROFES_MEN[men][t] || []).map(x => ({ prof: x, dif: t }))).filter(x => x.prof !== curProf);
         if (pool.length) {
           const pick = pool[pickI(s, pool.length)];
@@ -1287,8 +1321,8 @@ function rendir(s, p, n, carry, retry) {
     fx(s, { kind: 'card', pid: p.id, title: `Reprobaste ${node.name}`, nota: nota(n, u.need), text: `Te sacaste un ${nota(n, u.need)}: no alcanzó para el 4,0.${extra}`, eff: 'Lo intentas de nuevo el próximo turno' });
     if (cambio) {
       const L = ['baja', 'media', 'alta'], d = L.indexOf(cambio.dif) - L.indexOf(cambio.before), u2 = umbralFiltro(s, p, node);
-      log(s, `Cambio de profe en ${node.name} para ${p.name}: ahora lo dicta ${cambio.prof} (exigencia ${cambio.dif}).`, p.id);
-      fx(s, { kind: 'card', pid: p.id, title: `🔄 Cambio de profe en ${node.name}`, cambio: { prof: cambio.prof, dif: cambio.dif, d }, text: `Para tu próximo intento el ramo lo dicta ${cambio.prof}, con exigencia ${cambio.dif}. ${d < 0 ? '¡Te salvaste: queda más fácil!' : d > 0 ? 'Mala suerte: queda más difícil.' : 'Mismo nivel de exigencia, otro estilo.'}`, need: u2.need, mods: u2.mods, wait: true });
+      log(s, `Cambio de profe en ${node.name} para ${p.name}${cambio.prof ? ': ahora lo dicta ' + cambio.prof : ''} (exigencia ${cambio.dif}).`, p.id);
+      fx(s, { kind: 'card', pid: p.id, title: `🔄 Cambio de profe en ${node.name}`, cambio: { prof: cambio.prof, dif: cambio.dif, d }, text: `Para tu próximo intento el ramo lo dicta ${cambio.prof || 'otro profe'}, con exigencia ${cambio.dif}. ${d < 0 ? '¡Te salvaste: queda más fácil!' : d > 0 ? 'Mala suerte: queda más difícil.' : 'Mismo nivel de exigencia, otro estilo.'}`, need: u2.need, mods: u2.mods, wait: true });
     }
   }
   endTurn(s);
@@ -1334,7 +1368,7 @@ function duelo(s, p, o, node) {
   if (pa === pb) { apply(s, p, { k: 1 }, title); apply(s, o, { k: 1 }, title); eff = 'Empate: ambos +1 Conocimiento'; }
   else {
     const [w, l] = pa > pb ? [p, o] : [o, p];
-    if (work) { apply(s, w, { m: 500 }, title); apply(s, l, { m: -100 }, title); eff = `${w.name} gana $500.000; ${l.name} pierde $100.000`; }
+    if (work) { apply(s, w, { m: 800 }, title); apply(s, l, { m: -600 }, title); eff = `${w.name} gana $800.000; ${l.name} pierde $600.000`; }
     else { apply(s, w, { k: 2 }, title); apply(s, l, { v: -1 }, title); eff = `${w.name} +2 Conocimiento; ${l.name} −1 Vida Social`; }
   }
   log(s, `${title}: ${txt}`, p.id);
@@ -1543,8 +1577,8 @@ function startEvent(s, k) {
     case 'temporal': s.ev.act.temporal = { end: r + 1 }; for (const p of s.players) if (!p.finished && p.mencion === 'hid') apply(s, p, { k: 1 }, 'medición de caudales'); text = 'Esta ronda todos avanzan 1 casilla menos. Los de Hidráulica ganan +1 Conocimiento midiendo caudales.'; break;
     case 'inflacion': {
       const t = s.players.filter(p => !p.finished && p.pega);
-      for (const p of t) apply(s, p, { m: -800 }, 'alza del costo de la vida');
-      text = t.length ? `Subieron el arriendo, la luz y el supermercado: los que trabajan pagan $800.000 (${t.map(p => p.name).join(', ')}).` : 'Subieron los precios, pero como nadie trabaja todavía, por ahora no afecta a nadie.';
+      for (const p of t) apply(s, p, { m: -1300 }, 'alza del costo de la vida');
+      text = t.length ? `Subieron el arriendo, la luz y el supermercado: los que trabajan pagan $1.300.000 (${t.map(p => p.name).join(', ')}).` : 'Subieron los precios, pero como nadie trabaja todavía, por ahora no afecta a nadie.';
       break;
     }
     case 'becaEx': {
@@ -1894,7 +1928,7 @@ const _unusedTokenSelect = (id, val) => `<select id="${id}" class="tsel" aria-la
 function renderLobby() {
   $('#plist').innerHTML = lobby.map((p, i) => `
     <div class="prow">
-      ${(FOTOS['p' + i] = p.foto || undefined, '')}${tokBtn('p' + i, p.token, COLORS[i], 'p' + i)}
+      ${(p.av ? (AVS['p' + i] = p.av) : delete AVS['p' + i], '')}${tokBtn('p' + i, p.token, COLORS[i], 'p' + i)}
       <div style="display:grid;gap:2px;min-width:0"><input id="pname${i}" aria-label="Nombre del jugador ${i + 1}" value="${esc(p.name)}" maxlength="16"><span class="tkname">${TOKEN_NAMES[p.token]}</span></div>
       <span class="seg" role="group" aria-label="Tipo"><button type="button" data-i="${i}" data-bot="0" aria-pressed="${!p.bot}">Humano</button><button type="button" data-i="${i}" data-bot="1" aria-pressed="${p.bot}">Bot</button></span>
       <button class="iconbtn" type="button" data-del="${i}" aria-label="Quitar" ${lobby.length <= 2 ? 'disabled' : ''}>×</button>
@@ -1904,7 +1938,7 @@ function renderLobby() {
 }
 $('#plist').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tk) { const i = +b.dataset.tk.slice(1); return pickToken(lobby[i].token, COLORS[i], (t, foto) => { lobby[i].token = t; if (foto) { lobby[i].foto = foto; if (i === 0) store.set('vic-foto', foto); } renderLobby(); }, new Set(lobby.map(x => x.token)), 'p' + i); }
+  if (b.dataset.tk) { const i = +b.dataset.tk.slice(1); return pickToken(lobby[i].token, COLORS[i], (t, av) => { lobby[i].token = t; if (av) { lobby[i].av = av; if (i === 0) saveAv(av); } renderLobby(); }, new Set(lobby.map(x => x.token)), 'p' + i); }
   if (b.dataset.del) { lobby.splice(+b.dataset.del, 1); renderLobby(); }
   else if (b.dataset.i) { lobby[+b.dataset.i].bot = b.dataset.bot === '1'; renderLobby(); }
 });
@@ -1956,7 +1990,6 @@ function onMsg(m) {
   if (m.t === 'joined') { NET.on = true; NET.code = m.code; NET.token = m.token; store.set('vic-session', { code: m.code, token: m.token }); return; }
   if (m.t === 'step') { stepDone(m.i); return; }
   if (m.t === 'cer') { cerRemote(m); return; }
-  if (m.t === 'fotos') { (m.fotos || []).forEach((f, j) => { if (f) FOTOS['p' + j] = f; else delete FOTOS['p' + j]; }); if (NET.lastRoom && !S) renderRoom(NET.lastRoom); else if (S) { drawTokens(); render(); } return; }
   if (m.t === 'chat') { m.msg.mine = m.msg.i === +String(NET.me || 'p-1').slice(1); addChat(m.msg); return; }
   if (m.t === 'chatlog') { $('#chatList').innerHTML = ''; (m.list || []).forEach(x => addChat(x, true)); return; }
   if (m.t === 'room') {
@@ -1970,7 +2003,7 @@ function onMsg(m) {
   }
 }
 function renderRoom(m) {
-  NET.lastRoom = m;
+  NET.lastRoom = m; m.seats.forEach((x, j) => { if (x.av) AVS['p' + j] = x.av; });
   $('#roomCode').textContent = m.code;
   const mine = document.activeElement && document.activeElement.id === 'myName';
   if (mine) return; // no pisar lo que el jugador está escribiendo
@@ -1980,8 +2013,9 @@ function renderRoom(m) {
     <span>${s.bot ? '<span class="tag">bot</span>' : `<span class="dotc ${s.connected ? '' : 'off'}" title="${s.connected ? 'conectado' : 'desconectado'}"></span>`}</span>
     ${m.host && i > 0 ? `<button class="iconbtn" type="button" data-kick="${i}" aria-label="Quitar">×</button>` : '<span></span>'}</div>`).join('');
   const me = m.seats.find(x => x.you);
-  const sendLook = (tok, foto) => send(Object.assign({ t: 'look', name: $('#myName').value, token: tok || me.token }, foto ? { foto } : {}));
-  if ($('#myName')) { $('#myName').addEventListener('change', () => sendLook()); $('#roomSeats [data-tk="me"]').addEventListener('click', () => pickToken(me.token, COLORS[m.seats.indexOf(me)], (t, foto) => { if (foto) store.set('vic-foto', foto); sendLook(t, foto); }, new Set(m.seats.map(x => x.token)), 'p' + m.seats.indexOf(me))); }
+  if (me && !m.state && NET.myToken === 'avatar' && NET.avSent !== m.code) { NET.avSent = m.code; send({ t: 'look', name: me.name, token: 'avatar', av: myAv() }); }
+  const sendLook = (tok, av) => send({ t: 'look', name: $('#myName').value, token: tok || me.token, av: av || myAv() });
+  if ($('#myName')) { $('#myName').addEventListener('change', () => sendLook()); $('#roomSeats [data-tk="me"]').addEventListener('click', () => pickToken(me.token, COLORS[m.seats.indexOf(me)], (t, av) => { if (av) saveAv(av); sendLook(t, av); }, new Set(m.seats.map(x => x.token)), 'p' + m.seats.indexOf(me))); }
   $('#hostCtl').classList.toggle('hidden', !m.host); $('#waitHost').classList.toggle('hidden', m.host);
   $('#roomStart').disabled = m.seats.length < 2; $('#addBotBtn').disabled = m.seats.length >= 6;
 }
@@ -1994,40 +2028,101 @@ function hatPath(color, crown) {
     ${crown ? '<path d="M18 6 L22 -6 L28 2 L32 -9 L36 2 L42 -6 L46 6 Z" fill="#ffd84a" stroke="#1d2430" stroke-width="3"/>' : ''}`;
 }
 
-const TOKEN_NAMES = { foto: 'Tu cara', casco: 'Casco', pisco: 'Botella de pisco', calculadora: 'Calculadora', plano: 'Plano', cono: 'Cono de obra', cafe: 'Taza de café', huincha: 'Huincha de medir', escalimetro: 'Escalímetro', energetica: 'Lata energética', probeta: 'Probeta de hormigón' };
-const TOKEN_DESC = { foto: 'Juegas con tu propia cabeza.',
+const TOKEN_NAMES = { avatar: 'Tu personaje', casco: 'Casco', pisco: 'Botella de pisco', calculadora: 'Calculadora', plano: 'Plano', cono: 'Cono de obra', cafe: 'Taza de café', huincha: 'Huincha de medir', escalimetro: 'Escalímetro', energetica: 'Lata energética', probeta: 'Probeta de hormigón' };
+const TOKEN_DESC = { avatar: 'Juegas con el personaje que armaste.',
   casco: 'Va a terreno hasta en sueños.', pisco: 'El alma del carrete.', calculadora: 'Casio en mano, siempre.', plano: 'Vive en AutoCAD.',
   cono: 'Señaliza todo, hasta su vida.', cafe: 'Funciona a cafeína.', huincha: 'Lo mide todo dos veces.', escalimetro: 'Escala 1:100 y orgulloso.',
   energetica: 'Sobrevive a punta de latas a las 4 a.m.', probeta: 'Resiste compresión… y certámenes.',
 };
 // Selector visual de pieza: grilla grande con nombre, frase y sonido propio
 function tokBtn(key, val, color, pid) { return `<button type="button" class="tokbtn" data-tk="${key}" aria-label="Pieza: ${TOKEN_NAMES[val]}. Cambiar"><svg width="44" height="44" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(val, color, false, pid)}</svg><small>Cambiar</small></button>`; }
-// Foto de perfil: se recorta al centro, 112×112, liviana (webp/jpeg)
-function readFoto(file) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 112; const x = c.getContext('2d'); const sz = Math.min(img.width, img.height); x.drawImage(img, (img.width - sz) / 2, Math.max(0, (img.height - sz) * 0.3), sz, sz, 0, 0, 112, 112); let d = c.toDataURL('image/webp', 0.78); if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/jpeg', 0.78); URL.revokeObjectURL(img.src); res(d); };
-    img.onerror = rej; img.src = URL.createObjectURL(file);
-  });
-}
 function pickToken(cur, color, cb, taken, pid) {
   const L = document.createElement('div'); L.className = 'overlay'; L.style.zIndex = 60;
-  L.innerHTML = `<div class="modal" style="width:min(620px,100%)"><h2>Elige tu pieza</h2><div class="tkgrid"><button type="button" class="tkcard foto ${cur === 'foto' ? 'on' : ''}" data-pick="foto"><svg width="64" height="64" viewBox="0 -12 64 66" aria-hidden="true">${FOTOS[pid] ? tokenPath('foto', color, false, pid) : `<circle cx="32" cy="21" r="21" fill="${color}" stroke="#1d2430" stroke-width="4"/><text x="32" y="30" text-anchor="middle" font-size="24">📷</text><path d="M9 53 Q11 37 32 37 Q53 37 55 53 Z" fill="${color}" stroke="#1d2430" stroke-width="4"/>`}</svg><b>Tu cara</b><small>${FOTOS[pid] ? 'Toca para cambiar la foto' : 'Sube una foto o sácate una'}</small></button><input type="file" accept="image/*" id="fotoIn" hidden>${G.TOKENS.map(t => `<button type="button" class="tkcard ${t === cur ? 'on' : ''}" data-pick="${t}" ${taken && taken.has(t) && t !== cur ? 'data-taken="1"' : ''}><svg width="64" height="64" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(t, color)}</svg><b>${TOKEN_NAMES[t]}</b><small>${TOKEN_DESC[t]}</small>${taken && taken.has(t) && t !== cur ? '<em>ya elegida</em>' : ''}</button>`).join('')}</div><div class="row"><span class="note" style="margin:0">Pasa el mouse o toca para escucharla</span><button class="btn" type="button" id="tkClose">Cerrar</button></div></div>`;
+  L.innerHTML = `<div class="modal" style="width:min(620px,100%)"><h2>Elige tu pieza</h2><div class="tkgrid"><button type="button" class="tkcard foto ${cur === 'avatar' ? 'on' : ''}" data-pick="avatar"><svg width="64" height="64" viewBox="0 -12 64 66" aria-hidden="true"><g transform="translate(5 -12) scale(.54)">${avatarG(AVS[pid] || myAv())}</g></svg><b>Tu personaje</b><small>Pelo, lentes, ropa… (toca para editar)</small></button>${G.TOKENS.map(t => `<button type="button" class="tkcard ${t === cur ? 'on' : ''}" data-pick="${t}" ${taken && taken.has(t) && t !== cur ? 'data-taken="1"' : ''}><svg width="64" height="64" viewBox="0 -12 64 66" aria-hidden="true">${tokenPath(t, color)}</svg><b>${TOKEN_NAMES[t]}</b><small>${TOKEN_DESC[t]}</small>${taken && taken.has(t) && t !== cur ? '<em>ya elegida</em>' : ''}</button>`).join('')}</div><div class="row"><span class="note" style="margin:0">Pasa el mouse o toca para escucharla</span><button class="btn" type="button" id="tkClose">Cerrar</button></div></div>`;
   document.body.appendChild(L);
   const close = () => L.remove();
   $('#tkClose').onclick = close; L.addEventListener('click', e => { if (e.target === L) close(); });
-  $('#fotoIn').addEventListener('change', async e => {
-    const f = e.target.files && e.target.files[0]; if (!f) return;
-    try { const d = await readFoto(f); FOTOS[pid] = d; SND.play('good'); close(); cb('foto', d); } catch (err) { toast('No pude leer esa imagen', 1800); }
-  });
   L.querySelectorAll('.tkcard').forEach(b => {
-    if (b.dataset.pick === 'foto') { b.addEventListener('click', () => { SND.unlock(); $('#fotoIn').click(); }); return; }
+    if (b.dataset.pick === 'avatar') { b.addEventListener('click', () => { SND.unlock(); close(); editAvatar(AVS[pid] || myAv(), av => { AVS[pid] = av; SND.play('good'); cb('avatar', av); }); }); return; }
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { SND.unlock(); SND.tok(b.dataset.pick); } });
     b.addEventListener('click', () => { SND.unlock(); SND.tok(b.dataset.pick); b.classList.add('on'); setTimeout(() => { close(); cb(b.dataset.pick); }, 260); });
   });
 }
 const CROWN = '<path d="M18 4 L22 -8 L28 0 L32 -11 L36 0 L42 -8 L46 4 Z" fill="#ffd84a" stroke="#1d2430" stroke-width="3"/>';
-const FOTOS = {}; // pid → foto de perfil (data URL)
+// ================= Personaje propio (mismo estilo de los jefes de carrera) =================
+const AV_OPTS = {
+  piel: { label: 'Piel', opts: { clara: '#f6d2b0', media: '#e0ac80', morena: '#c48a5c', oscura: '#8d5a3b' } },
+  pelo: { label: 'Pelo', opts: { corto: 'Corto', largo: 'Largo', crespo: 'Crespo', tomate: 'Tomate', pelado: 'Pelado', flequillo: 'Flequillo' } },
+  colorPelo: { label: 'Color de pelo', opts: { negro: '#2a2220', cafe: '#6b4226', rubio: '#e2b553', canoso: '#c9c6c0', rojo: '#b8462d', azul: '#3b6fd1' } },
+  barba: { label: 'Barba', opts: { no: 'Sin barba', bigote: 'Bigote', barba: 'Barba', candado: 'Candado' } },
+  lentes: { label: 'Lentes', opts: { no: 'Sin lentes', redondos: 'Redondos', cuadrados: 'Cuadrados', sol: 'De sol' } },
+  ropa: { label: 'Vestimenta', opts: { polera: 'Polera', camisa: 'Camisa', poleron: 'Polerón', chaleco: 'Chaleco reflectante', terno: 'Terno' } },
+  colorRopa: { label: 'Color de ropa', opts: { azul: '#2f7de1', rojo: '#e3432f', verde: '#24a35a', amarillo: '#f2b705', morado: '#9b4dca', gris: '#7a8494' } },
+  gorro: { label: 'Gorro', opts: { no: 'Sin gorro', casco: 'Casco de obra', jockey: 'Jockey', gorro: 'Gorro de lana' } },
+};
+const AV_DEFAULT = { piel: 'media', pelo: 'corto', colorPelo: 'negro', barba: 'no', lentes: 'no', ropa: 'polera', colorRopa: 'azul', gorro: 'no' };
+const AVS = {}; // pid → configuración del personaje
+function avClean(a) { const o = {}; for (const k in AV_OPTS) o[k] = a && AV_OPTS[k].opts[a[k]] !== undefined ? a[k] : AV_DEFAULT[k]; return o; }
+function avRandom() { const o = {}; for (const k in AV_OPTS) { const ks = Object.keys(AV_OPTS[k].opts); o[k] = ks[Math.floor(Math.random() * ks.length)]; } if (Math.random() < 0.6) o.gorro = 'no'; return o; }
+// Dibujo del busto en un viewBox 0 0 100 120 (contorno grueso, colores planos, como los dibujos de los jefes)
+function avatarG(a) {
+  a = avClean(a);
+  const K = '#1d2430', S = `stroke="${K}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"`;
+  const skin = AV_OPTS.piel.opts[a.piel], hc = AV_OPTS.colorPelo.opts[a.colorPelo], rc = AV_OPTS.colorRopa.opts[a.colorRopa];
+  let g = '';
+  // ropa
+  const torso = `M8 120 Q10 92 30 86 L70 86 Q90 92 92 120 Z`;
+  if (a.ropa === 'polera') g += `<path d="${torso}" fill="${rc}" ${S}/><path d="M40 86 Q50 96 60 86" fill="none" ${S}/>`;
+  if (a.ropa === 'camisa') g += `<path d="${torso}" fill="${rc}" ${S}/><path d="M38 86 L50 100 L62 86" fill="#fff" ${S}/><path d="M50 100 V120" ${S}/><circle cx="54" cy="106" r="1.6" fill="${K}"/><circle cx="54" cy="114" r="1.6" fill="${K}"/>`;
+  if (a.ropa === 'poleron') g += `<path d="${torso}" fill="${rc}" ${S}/><path d="M30 86 Q50 104 70 86" fill="${rc}" ${S}/><path d="M45 96 V108 M55 96 V108" ${S}/><path d="M38 110 H62 V120 H38 Z" fill="none" ${S}/>`;
+  if (a.ropa === 'chaleco') g += `<path d="${torso}" fill="#7a8494" ${S}/><path d="M22 90 L40 86 L46 120 L14 120 Z M78 90 L60 86 L54 120 L86 120 Z" fill="#ff8a1f" ${S}/><path d="M17 104 H44 M83 104 H56" stroke="#e9eef2" stroke-width="5"/>`;
+  if (a.ropa === 'terno') g += `<path d="${torso}" fill="${rc}" ${S}/><path d="M40 86 L50 104 L60 86 Z" fill="#fff" ${S}/><path d="M47 92 L53 92 L52 97 L55 114 L50 119 L45 114 L48 97 Z" fill="#e3432f" ${S}/><path d="M40 86 L46 120 M60 86 L54 120" ${S}/>`;
+  // cuello y cabeza
+  g += `<path d="M42 76 L42 88 Q50 94 58 88 L58 76 Z" fill="${skin}" ${S}/>`;
+  if (a.pelo === 'largo') g += `<path d="M22 40 Q20 86 30 92 L70 92 Q80 86 78 40 Z" fill="${hc}" ${S}/>`;
+  g += `<ellipse cx="22" cy="52" rx="6" ry="8" fill="${skin}" ${S}/><ellipse cx="78" cy="52" rx="6" ry="8" fill="${skin}" ${S}/>`;
+  g += `<path d="M24 44 Q24 18 50 16 Q76 18 76 44 L76 56 Q74 80 50 82 Q26 80 24 56 Z" fill="${skin}" ${S}/>`;
+  // pelo
+  if (a.pelo === 'corto') g += `<path d="M23 46 Q20 14 50 12 Q80 14 77 46 Q70 30 58 28 Q46 34 32 30 Q26 36 23 46 Z" fill="${hc}" ${S}/>`;
+  if (a.pelo === 'largo') g += `<path d="M23 50 Q18 12 50 11 Q82 12 77 50 Q72 30 50 26 Q30 30 23 50 Z" fill="${hc}" ${S}/>`;
+  if (a.pelo === 'crespo') g += [[30, 22], [42, 14], [56, 13], [69, 20], [25, 34], [76, 33], [36, 18], [63, 15]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="${hc}" ${S}/>`).join('') + `<path d="M26 40 Q50 22 74 40 Q74 26 50 22 Q26 26 26 40 Z" fill="${hc}"/>`;
+  if (a.pelo === 'tomate') g += `<circle cx="50" cy="6" r="10" fill="${hc}" ${S}/><path d="M23 46 Q20 14 50 13 Q80 14 77 46 Q66 26 50 25 Q34 26 23 46 Z" fill="${hc}" ${S}/>`;
+  if (a.pelo === 'flequillo') g += `<path d="M23 50 Q19 12 50 12 Q81 12 77 50 Q74 34 66 32 L60 40 L54 32 L46 41 L40 32 L32 40 Q27 38 23 50 Z" fill="${hc}" ${S}/>`;
+  if (a.pelo === 'pelado') g += `<path d="M34 24 Q42 20 50 22" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/>`;
+  // cara
+  g += `<path d="M36 44 Q40 41 44 43 M56 43 Q60 41 64 44" fill="none" ${S}/><circle cx="40" cy="51" r="3.2" fill="${K}"/><circle cx="60" cy="51" r="3.2" fill="${K}"/><path d="M50 54 Q47 61 51 62" fill="none" stroke="${K}" stroke-width="2.4" stroke-linecap="round"/>`;
+  g += `<path d="M41 68 Q50 75 59 68" fill="none" ${S}/>`;
+  if (a.barba === 'bigote') g += `<path d="M38 66 Q44 61 50 64 Q56 61 62 66 Q56 68 50 66 Q44 68 38 66 Z" fill="${hc}" ${S}/>`;
+  if (a.barba === 'barba') g += `<path d="M25 56 Q28 84 50 84 Q72 84 75 56 Q70 70 62 66 Q50 76 38 66 Q30 70 25 56 Z" fill="${hc}" ${S}/>`;
+  if (a.barba === 'candado') g += `<path d="M38 66 Q44 61 50 64 Q56 61 62 66 Q63 80 50 82 Q37 80 38 66 Z M42 70 Q50 75 58 70 Q50 72 42 70 Z" fill="${hc}" ${S} fill-rule="evenodd"/>`;
+  if (a.lentes === 'redondos') g += `<circle cx="40" cy="51" r="8" fill="#fff" fill-opacity=".25" ${S}/><circle cx="60" cy="51" r="8" fill="#fff" fill-opacity=".25" ${S}/><path d="M48 51 H52 M32 50 L25 47 M68 50 L75 47" ${S}/>`;
+  if (a.lentes === 'cuadrados') g += `<rect x="31" y="44" width="17" height="13" rx="3" fill="#fff" fill-opacity=".25" ${S}/><rect x="52" y="44" width="17" height="13" rx="3" fill="#fff" fill-opacity=".25" ${S}/><path d="M48 50 H52 M31 49 L25 47 M69 49 L75 47" ${S}/>`;
+  if (a.lentes === 'sol') g += `<rect x="30" y="44" width="18" height="12" rx="5" fill="${K}"/><rect x="52" y="44" width="18" height="12" rx="5" fill="${K}"/><path d="M48 49 H52 M30 48 L25 46 M70 48 L75 46" ${S}/>`;
+  // gorro
+  if (a.gorro === 'casco') g += `<path d="M22 38 Q22 8 50 7 Q78 8 78 38 Z" fill="#ffd23a" ${S}/><rect x="16" y="34" width="68" height="8" rx="4" fill="#ffd23a" ${S}/><path d="M46 8 V36 M54 8 V36" ${S}/>`;
+  if (a.gorro === 'jockey') g += `<path d="M24 36 Q24 10 50 10 Q76 10 76 36 Z" fill="${rc}" ${S}/><path d="M50 34 Q76 30 90 38 Q74 42 50 38 Z" fill="${rc}" ${S}/><circle cx="50" cy="11" r="3" fill="${K}"/>`;
+  if (a.gorro === 'gorro') g += `<path d="M23 38 Q22 6 50 6 Q78 6 77 38 Z" fill="${rc}" ${S}/><rect x="21" y="32" width="58" height="10" rx="5" fill="#fff" ${S}/><circle cx="50" cy="4" r="6" fill="#fff" ${S}/>`;
+  return g;
+}
+function avatarSvg(a, w) { return `<svg viewBox="0 0 100 120" width="${w}" height="${w * 1.2}" aria-hidden="true">${avatarG(a)}</svg>`; }
+// Editor reutilizable: devuelve HTML y conecta los botones
+function avEditorHtml(a, id) {
+  return `<div class="avEd" id="${id}"><div class="avPrev">${avatarSvg(a, 150)}</div><div class="avOpts">${Object.entries(AV_OPTS).map(([k, o]) => `<div class="avRow"><span class="avLab">${o.label}</span><div class="avChips">${Object.entries(o.opts).map(([v, t]) => /^#/.test(t) ? `<button type="button" class="avChip sw ${a[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" title="${v}" aria-label="${o.label}: ${v}" style="background:${t}"></button>` : `<button type="button" class="avChip ${a[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div></div>`).join('')}<button type="button" class="btn" data-rand="1">🎲 Al azar</button></div></div>`;
+}
+function avEditorWire(root, a, onChange) {
+  const redraw = () => { root.querySelector('.avPrev').innerHTML = avatarSvg(a, 150); root.querySelectorAll('.avChip').forEach(b => b.classList.toggle('on', a[b.dataset.k] === b.dataset.v)); onChange && onChange(a); };
+  root.querySelectorAll('.avChip').forEach(b => b.addEventListener('click', () => { a[b.dataset.k] = b.dataset.v; redraw(); }));
+  root.querySelector('[data-rand]').addEventListener('click', () => { Object.assign(a, avRandom()); redraw(); });
+}
+function editAvatar(a0, cb) {
+  const a = Object.assign({}, avClean(a0));
+  const L = document.createElement('div'); L.className = 'overlay'; L.style.zIndex = 61;
+  L.innerHTML = `<div class="modal" style="width:min(640px,100%)"><h2>Personaje</h2>${avEditorHtml(a, 'avEdM')}<div class="row"><button class="btn" type="button" id="avNo">Cancelar</button><button class="btn primary" type="button" id="avOk">Listo</button></div></div>`;
+  document.body.appendChild(L);
+  avEditorWire(L.querySelector('#avEdM'), a);
+  L.querySelector('#avNo').onclick = () => L.remove();
+  L.querySelector('#avOk').onclick = () => { L.remove(); cb(a); };
+}
 function tokenPath(kind, color, crown, pid) {
   const K = '#1d2430', W = 'stroke="#1d2430" stroke-width="4"';
   let g;
@@ -2041,10 +2136,9 @@ function tokenPath(kind, color, crown, pid) {
     case 'escalimetro': g = `<path d="M4 40 L52 6 L60 16 L12 50 Z" fill="${color}" ${W}/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${10 + i * 6.6} ${42 - i * 4.7} l3 4" stroke="${K}" stroke-width="2"/>`).join('')}`; break;
     case 'energetica': g = `<rect x="21" y="1" width="22" height="7" rx="2" fill="#c9ced6" ${W}/><rect x="16" y="6" width="32" height="46" rx="7" fill="#2b2f36" ${W}/><rect x="16" y="13" width="32" height="7" fill="${color}" stroke="${K}" stroke-width="2.5"/><path d="M36 22 L25 37 L31 37 L28 49 L40 32 L34 32 L37 22 Z" fill="${color}" stroke="${K}" stroke-width="2"/>`; break;
     case 'probeta': g = `<path d="M15 12 L15 46 Q32 55 49 46 L49 12" fill="#bdb7ab" ${W}/><ellipse cx="32" cy="12" rx="17" ry="6" fill="#dcd7cc" ${W}/>${[[22, 22], [40, 20], [28, 31], [43, 38], [20, 41], [35, 45], [31, 19]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="#7d776c"/>`).join('')}<rect x="19" y="27" width="26" height="10" rx="2" fill="${color}" stroke="${K}" stroke-width="2"/><text x="32" y="35" text-anchor="middle" font-family="Bowlby One, Arial Black" font-size="8" fill="${K}">H30</text><path d="M40 13 L37 20 L41 24 L38 28" fill="none" stroke="${K}" stroke-width="1.8"/>`; break;
-    case 'foto': {
-      const src = FOTOS[pid]; if (!src) return hatPath(color, crown);
-      const id = 'cf' + Math.random().toString(36).slice(2, 8);
-      g = `<defs><clipPath id="${id}"><circle cx="32" cy="21" r="19"/></clipPath></defs><path d="M9 53 Q11 37 32 37 Q53 37 55 53 Z" fill="${color}" ${W}/><circle cx="32" cy="21" r="21" fill="${color}" ${W}/><image href="${src}" x="13" y="2" width="38" height="38" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>`;
+    case 'avatar': {
+      if (!AVS[pid]) return hatPath(color, crown);
+      g = `<ellipse cx="32" cy="52" rx="24" ry="4" fill="${color}" stroke="${K}" stroke-width="2.5"/><g transform="translate(5 -12) scale(.54)">${avatarG(AVS[pid])}</g>`;
       break;
     }
     default: return hatPath(color, crown);
@@ -2156,13 +2250,48 @@ function zoneArt(zone) {
   return '';
 }
 const FONT = 'Fredoka, Trebuchet MS, sans-serif', DFONT = 'Bowlby One, Arial Black, sans-serif';
+// El tablero se extiende a los costados en pantallas anchas: solo decoración del campus
+let BEXT = 0;
+function fitBoard() {
+  const wrap = $('#boardWrap'), svg = $('#board'), W = wrap.clientWidth;
+  BEXT = W > 660 ? Math.min(680, (W / 1.65 - 400) / 2) : 0;
+  svg.setAttribute('viewBox', `${-BEXT} 0 ${400 + 2 * BEXT} ${H}`);
+  svg.style.maxWidth = BEXT ? 'none' : '660px';
+}
+function srand(seed) { let x = seed * 9301 + 49297; return () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; }
+const tree = (x, y, sc, c) => `<g transform="translate(${x} ${y}) scale(${sc})"><ellipse cx="0" cy="30" rx="16" ry="4" fill="#1d2430" opacity=".15"/><rect x="-3" y="8" width="6" height="22" fill="#7a5233" stroke="#1d2430" stroke-width="2"/><circle cx="0" cy="0" r="16" fill="${c}" stroke="#1d2430" stroke-width="2.5"/><circle cx="-7" cy="-4" r="5" fill="#fff" opacity=".18"/></g>`;
+const bush = (x, y, c) => `<g transform="translate(${x} ${y})"><circle cx="-7" cy="0" r="8" fill="${c}" stroke="#1d2430" stroke-width="2"/><circle cx="7" cy="0" r="8" fill="${c}" stroke="#1d2430" stroke-width="2"/><circle cx="0" cy="-5" r="9" fill="${c}" stroke="#1d2430" stroke-width="2"/></g>`;
+const bench = (x, y) => `<g transform="translate(${x} ${y})"><rect x="-16" y="-6" width="32" height="5" rx="2" fill="#b07a45" stroke="#1d2430" stroke-width="2"/><rect x="-16" y="0" width="32" height="5" rx="2" fill="#b07a45" stroke="#1d2430" stroke-width="2"/><path d="M-12 5 V12 M12 5 V12" stroke="#1d2430" stroke-width="2.5"/></g>`;
+const lamp = (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 0 V-34" stroke="#1d2430" stroke-width="3"/><circle cx="0" cy="-38" r="6" fill="#ffe48a" stroke="#1d2430" stroke-width="2"/></g>`;
+const path2 = (x, y, w) => `<path d="M${x} ${y} q${w / 3} -14 ${w / 2} 0 t${w / 2} 0" stroke="#d8ccb0" stroke-width="10" fill="none" stroke-linecap="round" opacity=".8"/>`;
+function sceneryBand(b, next, i) {
+  if (BEXT < 40) return '';
+  const r = srand(i * 7 + 3), hgt = next - b.y, sw = BEXT - 14; let g = '';
+  const greens = ['#7cbf6a', '#5fa85a', '#8fcf75', '#4f9a55'];
+  for (const side of [-1, 1]) {
+    const x0 = side < 0 ? -BEXT + 10 : 414, x1 = side < 0 ? -14 : 400 + BEXT - 10;
+    // edificio de la zona (mismo dibujo del cartel), centrado en el costado
+    const sc = Math.min(1.7, sw / 95), bw = 80 * sc, bx = (x0 + x1) / 2 - bw / 2, by = b.y + 96;
+    if (sc > 0.55) g += `<g transform="translate(${bx} ${by}) scale(${sc})" opacity=".92">${zoneArt(b.zone)}</g>`;
+    g += path2(x0 + 6, b.y + hgt - 30, (x1 - x0) - 12);
+    const n = Math.max(3, Math.floor(hgt * sw / 9000));
+    for (let k = 0; k < n; k++) {
+      const x = x0 + 14 + r() * (x1 - x0 - 28), y = b.y + 30 + r() * (hgt - 60);
+      if (y > by - 30 && y < by + 70 * sc + 20) continue; // no tapar el edificio
+      const t = r();
+      g += t < 0.5 ? tree(x, y, 0.8 + r() * 0.5, greens[k % 4]) : t < 0.72 ? bush(x, y, greens[(k + 1) % 4]) : t < 0.86 ? bench(x, y) : lamp(x, y + 20);
+    }
+  }
+  return g;
+}
 function drawBoard() {
   const svg = $('#board');
-  svg.setAttribute('viewBox', `0 0 400 ${H}`);
+  fitBoard();
   let h = '', top = '';
   BANDS.forEach((b, i) => {
     const next = BANDS[i + 1] ? BANDS[i + 1].y : H; const z = ZONE[b.zone];
-    h += `<rect x="0" y="${b.y}" width="400" height="${next - b.y}" fill="${z.bg}"/><rect x="0" y="${b.y}" width="400" height="74" fill="#1d2430" opacity=".06"/>`;
+    h += `<rect x="-700" y="${b.y}" width="1800" height="${next - b.y}" fill="${z.bg}"/><rect x="-700" y="${b.y}" width="1800" height="74" fill="#1d2430" opacity=".06"/>`;
+    h += sceneryBand(b, next, i);
     // cartel de la zona: va en la capa superior, con fondo, para que caminos y fichas no lo tapen
     const wName = z.name.length * 12.6, wSub = z.sub.length * 6.3, w = Math.min(392, Math.max(wName, wSub) + 96);
     top += `<g class="zlabel"><rect x="6" y="${b.y + 6}" width="${w}" height="64" rx="12" fill="#fffaf0" stroke="#1d2430" stroke-width="2.5" opacity=".96"/>`;
@@ -2252,34 +2381,41 @@ function deltasHtml(ds) {
 }
 function scrollTo(id, smooth) {
   const wrap = $('#boardWrap'), svg = $('#board');
-  const scale = svg.getBoundingClientRect().width / 400;
+  const scale = svg.getBoundingClientRect().width / (400 + 2 * BEXT);
   wrap.scrollTo({ top: Math.max(0, POS[id].y * scale - wrap.clientHeight * 0.45), behavior: smooth ? 'smooth' : 'auto' });
 }
 
 // ================= Ruleta casco =================
-function drawWheel() {
-  let h = `<svg viewBox="0 0 120 120" width="118" height="118"><g id="wheel" style="transform-origin:60px 62px">`;
-  for (let i = 0; i < 10; i++) {
-    const a0 = (i * 36 - 108) * Math.PI / 180, a1 = ((i + 1) * 36 - 108) * Math.PI / 180, am = (i * 36 - 90) * Math.PI / 180;
-    h += `<path d="M60 62 L${60 + 54 * Math.cos(a0)} ${62 + 54 * Math.sin(a0)} A54 54 0 0 1 ${60 + 54 * Math.cos(a1)} ${62 + 54 * Math.sin(a1)} Z" fill="${i % 2 ? '#f4efe1' : '#ffc23c'}" stroke="#1d2430" stroke-width="2"/>`;
-    const tx = 60 + 41 * Math.cos(am), ty = 62 + 41 * Math.sin(am);
-    h += `<text x="${tx}" y="${ty + 5}" transform="rotate(${i * 36} ${tx} ${ty})" text-anchor="middle" font-family="${DFONT}" font-size="13" fill="#1d2430">${i + 1}</text>`;
-  }
-  h += `<circle cx="60" cy="62" r="55" fill="none" stroke="#1d2430" stroke-width="3"/></g><g transform="translate(40 44) scale(.62)">${hatPath('#ffc23c')}</g><path d="M52 0 L68 0 L60 14 Z" fill="#e3432f" stroke="#1d2430" stroke-width="2.5"/></svg>`;
-  $('#wheelBox').innerHTML = h;
-}
-function wheelSvg() {
-  let h = `<svg viewBox="0 0 120 124"><g class="wg" style="transform-origin:60px 64px">`;
-  for (let i = 0; i < 10; i++) {
-    const a0 = (i * 36 - 108) * Math.PI / 180, a1 = ((i + 1) * 36 - 108) * Math.PI / 180, am = (i * 36 - 90) * Math.PI / 180;
-    h += `<path d="M60 64 L${60 + 54 * Math.cos(a0)} ${64 + 54 * Math.sin(a0)} A54 54 0 0 1 ${60 + 54 * Math.cos(a1)} ${64 + 54 * Math.sin(a1)} Z" fill="${i % 2 ? '#f4efe1' : '#ffc23c'}" stroke="#1d2430" stroke-width="1.5"/>`;
-    const tx = 60 + 41 * Math.cos(am), ty = 64 + 41 * Math.sin(am);
-    h += `<text x="${tx}" y="${ty + 5}" transform="rotate(${i * 36} ${tx} ${ty})" text-anchor="middle" font-family="${DFONT}" font-size="14" fill="#1d2430">${i + 1}</text>`;
-  }
-  h += `<circle cx="60" cy="64" r="55" fill="none" stroke="#1d2430" stroke-width="3"/></g><g transform="translate(40 46) scale(.62)">${hatPath('#ffc23c')}</g><path d="M52 0 L68 0 L60 14 Z" fill="#e3432f" stroke="#1d2430" stroke-width="2.5"/></svg>`;
+// Tipos de ruleta: la normal (1-10), la profesional (1-5), la dorada comprada (6-10) y la de acciones
+const WHEELS = {
+  normal: { nums: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], a: '#ffc23c', b: '#f4efe1', hat: '#ffc23c', name: '' },
+  corta: { nums: [1, 2, 3, 4, 5], a: '#7cc7e8', b: '#eaf6fb', hat: '#2f7de1', name: 'Ruleta profesional (1 a 5)' },
+  dorada: { nums: [6, 7, 8, 9, 10], a: '#e3a400', b: '#fff1b8', hat: '#e3432f', name: 'Ruleta dorada (6 a 10)' },
+  accion: { nums: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], a: '#b9a4f0', b: '#f1ecff', hat: '#9b4dca', name: 'Tirada de acción' },
+};
+function wheelInner(type, cy, fs) {
+  const W = WHEELS[type] || WHEELS.normal, k = W.nums.length, st = 360 / k;
+  let h = '';
+  W.nums.forEach((num, i) => {
+    const a0 = (i * st - 90 - st / 2) * Math.PI / 180, a1 = ((i + 1) * st - 90 - st / 2) * Math.PI / 180, am = (i * st - 90) * Math.PI / 180;
+    h += `<path d="M60 ${cy} L${60 + 54 * Math.cos(a0)} ${cy + 54 * Math.sin(a0)} A54 54 0 0 1 ${60 + 54 * Math.cos(a1)} ${cy + 54 * Math.sin(a1)} Z" fill="${i % 2 ? W.b : W.a}" stroke="#1d2430" stroke-width="1.6"/>`;
+    const tx = 60 + 41 * Math.cos(am), ty = cy + 41 * Math.sin(am);
+    h += `<text x="${tx}" y="${ty + 5}" transform="rotate(${i * st} ${tx} ${ty})" text-anchor="middle" font-family="${DFONT}" font-size="${k <= 5 ? fs + 4 : fs}" fill="#1d2430">${num}</text>`;
+  });
   return h;
 }
-function drawBigWheel() { $('#bigWheel').innerHTML = wheelSvg(); }
+let smallType = 'normal';
+function drawWheel(type) {
+  smallType = type || smallType;
+  const W = WHEELS[smallType];
+  $('#wheelBox').innerHTML = `<svg viewBox="0 0 120 120" width="118" height="118"><g id="wheel" style="transform-origin:60px 62px">${wheelInner(smallType, 62, 13)}<circle cx="60" cy="62" r="55" fill="none" stroke="#1d2430" stroke-width="3"/></g><g transform="translate(40 44) scale(.62)">${hatPath(W.hat)}</g><path d="M52 0 L68 0 L60 14 Z" fill="#e3432f" stroke="#1d2430" stroke-width="2.5"/></svg>`;
+}
+function wheelSvg(type) {
+  const W = WHEELS[type || 'normal'];
+  return `<svg viewBox="0 0 120 124"><g class="wg" style="transform-origin:60px 64px">${wheelInner(type || 'normal', 64, 14)}<circle cx="60" cy="64" r="55" fill="none" stroke="#1d2430" stroke-width="3"/></g><g transform="translate(40 46) scale(.62)">${hatPath(W.hat)}</g><path d="M52 0 L68 0 L60 14 Z" fill="#e3432f" stroke="#1d2430" stroke-width="2.5"/></svg>`;
+}
+let bigType = 'normal';
+function drawBigWheel(type) { bigType = type || 'normal'; $('#bigWheel').innerHTML = wheelSvg(bigType); }
 const rotTo = (rot, n, turns) => { const target = (((-(n - 1) * 36) % 360) + 360) % 360, curr = ((rot % 360) + 360) % 360; let d = target - curr; if (d < 0) d += 360; return rot + turns * 360 + d; };
 let duelRot = [0, 0];
 // Duelo: dos ruletas lado a lado que giran al mismo tiempo
@@ -2300,14 +2436,18 @@ async function spinDuel(f) {
   await sleep(opts.fastNow ? 500 : 1600);
   $('#duelLayer').classList.add('hidden');
 }
-const SPIN_WHY = { move: 'Avanza', filtro: 'Rinde el ramo filtro', ascenso: 'Busca el ascenso', defensa: 'Defiende', efecto: 'Gira por la casilla', grupal: 'Proyecto grupal', becaMag: 'Beca de magíster', beca: 'Postula a la beca', tarea: 'Tarea de modelación', orden: 'Orden de juego y número de la suerte', duelo: 'Duelo' };
+const SPIN_WHY = { accion: 'Tirada de acción', move: 'Avanza', filtro: 'Rinde el ramo filtro', ascenso: 'Busca el ascenso', defensa: 'Defiende', efecto: 'Gira por la casilla', grupal: 'Proyecto grupal', becaMag: 'Beca de magíster', beca: 'Postula a la beca', tarea: 'Tarea de modelación', orden: 'Orden de juego y número de la suerte', duelo: 'Duelo' };
 let wheelRot = 0;
-async function spinWheel(n, p, reason) {
-  const target = (((-(n - 1) * 36) % 360) + 360) % 360, curr = ((wheelRot % 360) + 360) % 360;
+async function spinWheel(n, p, reason, type) {
+  type = type || 'normal';
+  if (type !== bigType) { drawBigWheel(type); wheelRot = 0; }
+  const W = WHEELS[type], st = 360 / W.nums.length, idx = Math.max(0, W.nums.indexOf(n));
+  const target = (((-idx * st) % 360) + 360) % 360, curr = ((wheelRot % 360) + 360) % 360;
   let delta = target - curr; if (delta < 0) delta += 360;
   wheelRot += (opts.fastNow ? 360 : 1080) + delta; const finalRot = wheelRot;
   $('#spinWho').innerHTML = `${hatSvg(p, 30)} Gira ${esc(p.name)}`;
-  $('#spinWhy').textContent = SPIN_WHY[reason] || '';
+  $('#spinWhy').textContent = (SPIN_WHY[reason] || '') + (W.name && reason !== 'accion' ? ' · ' + W.name : '');
+  $('#spinLayer').dataset.w = type;
   $('#bigNum').textContent = ''; $('#bigNum').classList.remove('pop');
   $('#spinLayer').classList.remove('hidden');
   const wg = $('#bigWheel .wg'); const dur = opts.fastNow ? 0.8 : 2.6;
@@ -2318,7 +2458,7 @@ async function spinWheel(n, p, reason) {
   await sleep(dur * 1000 + 100);
   $('#bigNum').textContent = n; $('#bigNum').classList.add('pop'); SND.play('num');
   // la ruleta chica muestra el número solo después de la grande, sin spoiler
-  const sw = $('#wheel'); sw.style.transition = 'none'; sw.style.transform = `rotate(${finalRot}deg)`;
+  if (type !== 'accion') { if (type !== smallType) drawWheel(type); const sw = $('#wheel'); sw.style.transition = 'none'; sw.style.transform = `rotate(${finalRot}deg)`; }
   await sleep(opts.fastNow ? 400 : 1200);
   $('#spinLayer').classList.add('hidden');
 }
@@ -2460,7 +2600,7 @@ async function pump() {
 function sendIdle() { if (NET.on && S) send({ t: 'idle', seq: S.seq }); }
 async function playFx(f, actor) {
   const p = S.players.find(x => x.id === f.pid);
-  if (f.kind === 'spin') { render(); $('#actionBtn').disabled = true; closeModal(); await spinWheel(f.n, p, f.reason); }
+  if (f.kind === 'spin') { render(); $('#actionBtn').disabled = true; closeModal(); await spinWheel(f.n, p, f.reason, f.wheel); }
   else if (f.kind === 'duel') { render(); closeModal(); await spinDuel(f); }
   else if (f.kind === 'move') {
     const L = f.path.length - 1;
@@ -2488,7 +2628,7 @@ async function playFx(f, actor) {
     OUTFIT_NOW = f.key; await showCard(f, p, actor); OUTFIT_NOW = null;
     if (VIEW && S.ev && S.ev.act && S.ev.act[f.key]) VIEW.acts.add(f.key); render();
   }
-  else if (f.kind === 'card' || f.kind === 'event') { if (f.kind === 'event' && f.ended && VIEW) VIEW.acts.delete(f.key); if (VIEW && f.host && f.key !== 'cambioJefe') VIEW.jefe = f.host; if (VIEW && f.deltas) VIEW.ds.push(...f.deltas); render(); floatDeltas(f.deltas); await showCard(f, p, actor); render(); }
+  else if (f.kind === 'card' || f.kind === 'event') { if (f.dice) { closeModal(); await spinWheel(f.dice, p, 'accion', 'accion'); } if (f.kind === 'event' && f.ended && VIEW) VIEW.acts.delete(f.key); if (VIEW && f.host && f.key !== 'cambioJefe') VIEW.jefe = f.host; if (VIEW && f.deltas) VIEW.ds.push(...f.deltas); render(); floatDeltas(f.deltas); await showCard(f, p, actor); render(); }
 }
 let lastBanner = '', looping = false;
 async function loop() {
@@ -2807,6 +2947,8 @@ $('#rulesBtn').addEventListener('click', () => { if (busy) return toast('Espera 
   ${hostBlock('Les explico lo esencial. Cualquier duda, me preguntan.')}
   <div style="display:grid;gap:6px;font-size:14px">
   <div><b>Antes de girar (una vez por turno):</b> 📖 <b>Estudiar</b> en vez de moverte (+1 a +3 📚 según el dado; no dos turnos seguidos), 🛒 <b>Tienda</b> (compras con tu plata, algunas con azar) o 🤝 <b>Con otros</b> (pasar apuntes, invitar a carretear, copiarle o esconderle la calculadora: algunas ayudan, otras perjudican y te pueden pillar). Después de la tienda o de la acción con otros, giras igual.</div>
+  <div><b>Ruletas:</b> 🟡 normal de 1 a 10; 🔵 desde que eliges mención avanzas con una ruleta de 1 a 5 (los ramos, ascensos y defensas siguen de 1 a 10); 🟠 la <b>ruleta dorada</b> (6 a 10) se compra en la tienda por ${G.fmt(G.CFG.ruletaDorada)}; 🟣 las tiradas de acciones usan su propia ruleta morada.</div>
+  <div><b>Borrón post-certamen:</b> al aprobar un filtro pierdes 1 📚 si tenías más de 4 (se te olvida la mitad).</div>
   <div><b>Repetir un ramo:</b> antes de cada nuevo intento ves cuánto necesitas. Si apruebas en un intento repetido, avanzas solo la mitad de lo que sacaste (hacia abajo). Al reprobar, hay 50% de que cambie el profe por otro del área del ramo, con su propia exigencia.</div>
   <div><b>Orden y número de la suerte:</b> al inicio cada uno gira; el más alto parte. Cada vez que otro saque tu número, ganas ${G.fmt(G.CFG.suerte)}. Si sacas 10 eres Mechón de Oro.</div>
   <div><b>Financiamiento:</b> trabajando cobras más y ganas el ${Math.round(G.CFG.sueldoRonda * 100)}% de tu pago en cada ronda (con beca también, mientras no la pierdas), pero los filtros te cuestan +1. La beca se gana girando ${G.CFG.becaMin}+, hay ${G.CFG.becaCupos} cupos y se pierde con ${G.CFG.becaPierde.mismo} reprobaciones del mismo ramo o ${G.CFG.becaPierde.total} en total.</div>
@@ -2849,7 +2991,7 @@ function placeChat(where) { const box = $('#chatBox'); (where === 'game' ? $('#c
 // El botón Salir flota sobre todo: se reserva su ancho real en la barra para que no tape nada
 function fitExit() { const b = $('#exitBtn'); if (b && b.offsetWidth) document.documentElement.style.setProperty('--exitW', b.offsetWidth + 'px'); }
 window.addEventListener('resize', fitExit); new ResizeObserver(fitExit).observe($('#exitBtn'));
-const VERSION = 'v0.8.7';
+const VERSION = 'v0.8.8';
 $('#verTag').textContent = 'La vida de un Ing. Civil · ' + VERSION;
 // ===== El jefe de carrera se pasea por el mapa cuando no está hablando =====
 const WANDER = {
@@ -2903,10 +3045,10 @@ const DECO = { zone: null, who: '', i: 0 };
 function decoLayout() {
   const L = $('#decoL'), R = $('#decoR'); if (!L) return false;
   const on = !!S && !$('#game').classList.contains('hidden') && innerWidth >= 900;
-  const wr = $('#boardWrap').getBoundingClientRect(), br = $('#board').getBoundingClientRect(), side = Math.floor(br.left - wr.left);
+  const wr = $('#boardWrap').getBoundingClientRect(), side = Math.floor((wr.width - 660) / 2);
   const ok = on && side >= 120;
   L.classList.toggle('hidden', !ok); R.classList.toggle('hidden', !ok);
-  if (ok) { L.style.left = '0px'; L.style.width = side + 'px'; R.style.left = Math.floor(br.right - wr.left) + 'px'; R.style.width = Math.floor(wr.right - br.right) + 'px'; }
+  if (ok) { L.style.left = '0px'; L.style.width = side + 'px'; R.style.left = Math.floor(wr.width - side) + 'px'; R.style.width = side + 'px'; }
   return ok;
 }
 function decoRender(force) {
@@ -2931,7 +3073,8 @@ function decoTalk() {
   say.textContent = n === 'Silva' ? PERSON.Silva.say(pair[k]) : pair[k]; say.classList.remove('hidden'); say.style.animation = 'none'; void say.offsetWidth; say.style.animation = '';
   DECO.i++;
 }
-window.addEventListener('resize', () => decoRender(true));
+let fitT = 0;
+window.addEventListener('resize', () => { decoRender(true); clearTimeout(fitT); fitT = setTimeout(() => { if (S && !$('#game').classList.contains('hidden')) { const sc = $('#boardWrap').scrollTop / Math.max(1, $('#board').getBoundingClientRect().height); drawBoard(); drawTokens(); $('#boardWrap').scrollTop = sc * $('#board').getBoundingClientRect().height; } }, 200); });
 setInterval(() => { if (S) decoRender(false); else decoLayout(); }, 1500);
 setInterval(decoTalk, 4200);
 
@@ -2955,7 +3098,11 @@ function lobbyStep(id) {
   document.querySelectorAll('#lobby .step').forEach(x => x.classList.toggle('hidden', x.id !== id));
   if (id === 'stepName') { $('#welcomeHost').innerHTML = hostBlock(WELCOME[Math.floor(Math.random() * WELCOME.length)] + ' Primero, tu nombre para la lista.', 'happy'); talk($('#welcomeHost')); setTimeout(() => $('#myNameIn').focus(), 50); }
   if (id === 'stepLocal') renderLobby();
+  if (id === 'stepAv') { avWork = Object.assign({}, myAv()); $('#avEdStep').innerHTML = avEditorHtml(avWork, 'avEdS'); avEditorWire($('#avEdS'), avWork); }
 }
+const myAv = () => avClean(store.get('vic-avatar') || AV_DEFAULT);
+const saveAv = a => store.set('vic-avatar', avClean(a));
+let avWork = null;
 function nameGo() {
   const name = $('#myNameIn').value.trim();
   if (!name) { $('#nameErr').textContent = 'Escribe tu nombre para seguir.'; return; }
@@ -2963,17 +3110,20 @@ function nameGo() {
   $('#onName').value = name;
   if (!lobby[0].bot) lobby[0].name = name;
   $('#helloTxt').textContent = `¡Hola, ${name}! ¿Cómo quieres jugar?`;
-  lobbyStep('stepMode');
+  $('#avHello').textContent = `${name}, arma tu personaje`;
+  lobbyStep('stepAv');
 }
 $('#nameGo').addEventListener('click', nameGo);
 $('#myNameIn').addEventListener('keydown', e => { if (e.key === 'Enter') nameGo(); });
 $('#modeLocal').addEventListener('click', () => lobbyStep('stepLocal'));
 $('#modeOnline').addEventListener('click', () => { if (ONLINE_OK) lobbyStep('stepOnline'); });
-$('#backName').addEventListener('click', () => lobbyStep('stepName'));
+$('#backName').addEventListener('click', () => lobbyStep('stepAv'));
+$('#avBack').addEventListener('click', () => lobbyStep('stepName'));
+$('#avGo').addEventListener('click', () => { saveAv(avWork); if (!lobby[0].bot) { lobby[0].av = avClean(avWork); lobby[0].token = $('#avUse').checked ? 'avatar' : (lobby[0].token === 'avatar' ? 'casco' : lobby[0].token); } NET.myToken = $('#avUse').checked ? 'avatar' : null; lobbyStep('stepMode'); });
 document.querySelectorAll('#lobby [data-back]').forEach(b => b.addEventListener('click', () => lobbyStep('stepMode')));
 $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinBtn').click(); });
 $('#myNameIn').value = store.get('vic-name') || '';
-if (store.get('vic-foto')) lobby[0].foto = store.get('vic-foto');
+lobby[0].av = myAv(); lobby[0].token = 'avatar';
 lobbyStep('stepName');
 renderLobby();
 (async () => {
@@ -2982,7 +3132,7 @@ renderLobby();
   const sess = store.get('vic-session');
   if (sess && sess.code) { NET.code = sess.code; NET.token = sess.token; try { await wsConnect(); send({ t: 'rejoin', code: sess.code, token: sess.token }); } catch (e) {} }
 })();
-if (location.hash === '#test') window.__t = { FOTOS, hostSvg, initView, showCard, closeModal, loop, jefeAnim, eventIntro, showChoice, playState, cerRemote, NET, get S() { return S; } };
+if (location.hash === '#test') window.__t = { spinWheel, AVS, hostSvg, initView, showCard, closeModal, loop, jefeAnim, eventIntro, showChoice, playState, cerRemote, NET, get S() { return S; } };
 })();
 </script>
 </body>

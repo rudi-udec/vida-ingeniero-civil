@@ -48,7 +48,7 @@ function broadcast(room) {
     if (!seat.ws) return;
     send(seat.ws, {
       t: 'room', code: room.code, host: i === 0, you: pidOf(i), timer: room.timer,
-      seats: room.seats.map((x, j) => ({ name: x.name, bot: x.bot, token: x.look, connected: !!x.ws, you: j === i })),
+      seats: room.seats.map((x, j) => ({ name: x.name, bot: x.bot, token: x.look, av: x.av || null, connected: !!x.ws, you: j === i })),
       state: s, elapsed: room.startedAt ? Date.now() - room.startedAt : null, deadline: room.deadline || 0, deadlineIn: room.deadline ? room.deadline - Date.now() : 0,
       turnOf: cur ? cur.id : null,
     });
@@ -146,9 +146,11 @@ wss.on('connection', ws => {
       case 'look':
         if (!room.state && room.seats[seatI]) {
           const nm = String(m.name || '').trim().slice(0, 16); if (nm) room.seats[seatI].name = nm;
-          if (G.TOKENS.includes(m.token) || m.token === 'foto') room.seats[seatI].look = m.token;
-          if (typeof m.foto === 'string' && /^data:image\/(webp|jpeg|png);base64,/.test(m.foto) && m.foto.length < 40000) { room.seats[seatI].foto = m.foto; sendFotos(room); }
-          if (m.token !== 'foto' && m.foto === null) { room.seats[seatI].foto = null; sendFotos(room); }
+          if (G.TOKENS.includes(m.token) || m.token === 'avatar') room.seats[seatI].look = m.token;
+          if (m.av && typeof m.av === 'object') { // personaje: solo claves y valores cortos
+            const av = {}; for (const k of ['piel', 'pelo', 'colorPelo', 'barba', 'lentes', 'ropa', 'colorRopa', 'gorro']) if (typeof m.av[k] === 'string' && /^[a-z]{1,12}$/.test(m.av[k])) av[k] = m.av[k];
+            room.seats[seatI].av = av;
+          }
           broadcast(room);
         }
         break;
