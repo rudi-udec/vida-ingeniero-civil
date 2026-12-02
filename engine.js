@@ -364,7 +364,8 @@ function newGame({ players, seed, timer }) {
       pos: BOARD.start, m: CFG.plataInicial, k: 0, v: 0, c: 0, crown: false, lucky: null,
       via: null, fin: null, becaLost: false, ayudante: false, passed: {}, fails: {},
       mencion: null, titulo: null, guia: null, pega: null, nivel: 0,
-      pareja: false, mascota: false, hermanos: false, casa: false,
+      pareja: false, mascota: false, hermanos: false, casa: false, harm: {},
+      st: { spinSum: 0, spinN: 0, notaSum: 0, notaN: 0, notaMax: 0, notaMin: 8, fails: 0, estudios: 0, malas: 0, buenas: 0, compras: 0, gasto: 0, pillado: 0 },
       stuck: null, skip: 0, finished: false, finishRank: 0, turnsLeft: null,
     })),
     pending: { kind: 'spin', reason: 'orden', label: 'Girar para el orden' },
@@ -475,7 +476,7 @@ function advance(s) {
 }
 function endTurn(s) { computeLeaders(s); s.pending = null; advance(s); beginTurn(s); }
 function gameOver(s) { return s.players.every(p => p.finished || (p.turnsLeft !== null && p.turnsLeft <= 0)); }
-function endGame(s) { computeLeaders(s); s.phase = 'end'; s.pending = null; s.results = score(s); log(s, 'Se terminó la partida.'); }
+function endGame(s) { computeLeaders(s); s.phase = 'end'; s.pending = null; s.results = score(s); s.premios = premios(s); log(s, 'Se terminó la partida.'); }
 
 function ask(s, kind, ctx) {
   const p = cur(s);
@@ -557,13 +558,15 @@ const SOCIAL = {
   calcu: { name: 'Esconderle la calculadora', icon: '🧮', tipo: 'perjudicar', desc: 'Gira: 6+ el otro pierde su próximo turno · si no, te pillan: −2 🎉 y −$200.000' },
 };
 const rivales = (s, p) => s.players.filter(o => o !== p && !o.finished);
+// Para perjudicar otra vez a la misma persona hay que dejar pasar al menos un turno tuyo
+const canHarm = (s, p, o) => !(p.harm && p.harm[o.id] !== undefined && s.round - p.harm[o.id] < 2);
 function canPre(s, p) { const P = s.pending; return !!(P && P.kind === 'spin' && P.reason === 'move' && P.pre && s.phase === 'play' && !p.finished); }
 function doPre(s, p, a) {
   const P = s.pending, d10 = () => 1 + Math.floor(rngNext(s) * 10);
   if (a.what === 'estudiar') {
     if (p.estudio === s.round - 1) return false; // no dos turnos seguidos
     const n = d10(); const e = n >= 7 ? { k: 3 } : n <= 2 ? { k: 1, v: -1 } : { k: 2 };
-    p.estudio = s.round;
+    p.estudio = s.round; ST(p).estudios++; suerte(p, n);
     apply(s, p, e, 'estudiar');
     log(s, `${p.name} se quedó estudiando en vez de girar.`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: '📖 Te quedaste estudiando', dice: n, text: n >= 7 ? `Sacaste ${n}: ¡estudio productivo! Hoy no avanzas.` : n <= 2 ? `Sacaste ${n}: te encerraste todo el día y no viste a nadie. Hoy no avanzas.` : `Sacaste ${n}: avanzaste materia. Hoy no avanzas en el tablero.` });
@@ -572,7 +575,7 @@ function doPre(s, p, a) {
   if (a.what === 'tienda') {
     const it = TIENDA[a.id]; if (!it || p.m < it.cost) return false;
     const o = it.target ? rivales(s, p).find(x => x.id === a.target) : null; if (it.target && !o) return false;
-    apply(s, p, { m: -it.cost }, it.name);
+    apply(s, p, { m: -it.cost }, it.name); ST(p).compras++; ST(p).gasto += it.cost;
     let text = `Compraste: ${it.name}.`, n = null;
     if (it.e) apply(s, p, it.e, it.name);
     if (a.id === 'libro') { n = d10(); if (n >= 6) { apply(s, p, { k: 2 }, 'libro'); text += ` Sacaste ${n}: ¡estaba buenísimo!`; } else text += ` Sacaste ${n}: venía todo mal subrayado.`; }
@@ -585,11 +588,15 @@ function doPre(s, p, a) {
   }
   if (a.what === 'social') {
     const it = SOCIAL[a.id], o = rivales(s, p).find(x => x.id === a.target); if (!it || !o) return false;
+    if (it.tipo === 'perjudicar' && !canHarm(s, p, o)) return false;
+    if (it.tipo === 'perjudicar') { p.harm = p.harm || {}; p.harm[o.id] = s.round; ST(p).malas++; } else if (it.tipo === 'ayudar') ST(p).buenas++;
     let text = '', n = null;
     if (a.id === 'apuntes') { apply(s, o, { k: 1 }, `apuntes de ${p.name}`); apply(s, p, { v: 1 }, 'buena onda'); text = `Le pasaste tus apuntes a ${o.name}.`; }
     if (a.id === 'carrete') { apply(s, p, { v: 1 }, 'carrete'); apply(s, o, { v: 1, k: -1 }, `carrete con ${p.name}`); n = d10(); if (n >= 9) { apply(s, p, { m: -200 }, 'se pasó la mano'); apply(s, o, { m: -200 }, 'se pasó la mano'); text = `Salieron con ${o.name}. Sacaste ${n}: se les pasó la mano y gastaron de más.`; } else text = `Salieron con ${o.name}. Sacaste ${n}: buena noche.`; }
     if (a.id === 'copiar') { n = d10(); if (n >= 5) { apply(s, p, { k: 1 }, 'copia'); apply(s, o, { v: -1 }, `${p.name} le copió`); text = `Sacaste ${n}: le copiaste a ${o.name} y no te pillaron. ${o.name} quedó picado.`; } else { apply(s, p, { k: -2 }, 'te pillaron copiando'); text = `Sacaste ${n}: ¡te pillaron copiándole a ${o.name}!`; } }
     if (a.id === 'calcu') { n = d10(); if (n >= 6) { o.skip = (o.skip || 0) + 1; text = `Sacaste ${n}: le escondiste la calculadora a ${o.name}. Pierde su próximo turno buscándola.`; } else { apply(s, p, { v: -2, m: -200 }, 'te pillaron'); text = `Sacaste ${n}: ${o.name} te pilló con su calculadora. Quedaste mal con todos.`; } }
+    if (n !== null) suerte(p, n);
+    if (/te pillaron|te pilló/.test(text)) ST(p).pillado++;
     log(s, `${p.name} → ${o.name}: ${it.name}.`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: `${it.icon} ${it.name}`, text, dice: n, target: o.id });
     P.pre = false; return true;
@@ -646,6 +653,7 @@ function doSpin(s, p) {
     else if (p.mencion) { n = 1 + Math.floor(rngNext(s) * 5); wheel = 'corta'; } // vida profesional: pasos más cortos
   }
   fx(s, { kind: 'spin', pid: p.id, n, reason: P.reason, wheel });
+  if (wheel === 'normal') suerte(p, n); else if (wheel === 'corta') suerte(p, n * 2 - 0.5);
   lucky(s, p, n);
   if (P.reason === 'move') {
     let steps = n; const why = [];
@@ -672,7 +680,7 @@ function doSpin(s, p) {
     return endTurn(s);
   }
   if (P.reason === 'defensa') {
-    const t = guiaTier(s, p.mencion, p.guia); const g = GUIA[t]; const need = needDefensa(s, p);
+    const t = guiaTier(s, p.mencion, p.guia); const g = GUIA[t]; const need = needDefensa(s, p); anotar(p, notaV(n, need));
     if (n >= need) {
       p.stuck = null; const extra = p.titulo === 'magister' ? 2 : 0;
       apply(s, p, { k: g.k + extra, c: g.contacto }, 'defensa aprobada');
@@ -852,12 +860,16 @@ function modsAscenso(s, p, node) {
   return mods;
 }
 // Nota chilena (1,0 a 7,0) a partir del número de la ruleta: llegar al mínimo es un 4,0
-function nota(n, need) {
+function notaV(n, need) {
   need = Math.min(10, Math.max(2, need || 6));
-  const v = n >= need ? 4 + (need >= 10 ? 3 : (n - need) / (10 - need) * 3) : 1 + (n - 1) / (need - 1) * 2.9;
-  return v.toFixed(1).replace('.', ',');
+  return Math.round((n >= need ? 4 + (need >= 10 ? 3 : (n - need) / (10 - need) * 3) : 1 + (n - 1) / (need - 1) * 2.9) * 10) / 10;
 }
+function nota(n, need) { return notaV(n, need).toFixed(1).replace('.', ','); }
+const ST = p => p.st || (p.st = { spinSum: 0, spinN: 0, notaSum: 0, notaN: 0, notaMax: 0, notaMin: 8, fails: 0, estudios: 0, malas: 0, buenas: 0, compras: 0, gasto: 0, pillado: 0 });
+function anotar(p, v) { const t = ST(p); t.notaSum += v; t.notaN++; t.notaMax = Math.max(t.notaMax, v); t.notaMin = Math.min(t.notaMin, v); }
+function suerte(p, n) { const t = ST(p); t.spinSum += n; t.spinN++; }
 function rendir(s, p, n, carry, retry) {
+  { const u0 = umbralFiltro(s, p, NODE(p.stuck.node)); anotar(p, notaV(n, u0.need)); if (n < u0.need) ST(p).fails++; }
   const node = NODE(p.stuck.node); const u = umbralFiltro(s, p, node);
   if ((p.fails[node.id] || 0) >= 2) apply(s, p, { m: -CFG.carta, v: -1 }, 'carta');
   if (n >= u.need) {
@@ -1192,6 +1204,26 @@ function tareaEnd(s) {
 }
 
 // ---------- Puntaje ----------
+// Premios honorarios del final: premian otras facetas del juego (no dan puntos)
+function premios(s) {
+  const P = s.players.map(p => ({ p, t: ST(p) }));
+  const out = [];
+  const pick = (f, best, ok) => { const c = P.filter(x => ok(x)); if (!c.length) return null; c.sort((a, b) => best === 'max' ? f(b) - f(a) : f(a) - f(b)); return c[0]; };
+  const fmt1 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+  let x;
+  if ((x = pick(y => y.t.spinSum / y.t.spinN, 'min', y => y.t.spinN >= 6))) out.push({ i: '🐈‍⬛', t: 'Peor suerte', d: `Promedio de ${fmt1(x.t.spinSum / x.t.spinN)} en la ruleta`, pid: x.p.id });
+  if ((x = pick(y => y.t.spinSum / y.t.spinN, 'max', y => y.t.spinN >= 6))) out.push({ i: '🍀', t: 'Mejor suerte', d: `Promedio de ${fmt1(x.t.spinSum / x.t.spinN)} en la ruleta`, pid: x.p.id });
+  if ((x = pick(y => y.t.notaSum / y.t.notaN, 'max', y => y.t.notaN >= 2))) out.push({ i: '📝', t: 'Mejor promedio de notas', d: `Promedio ${fmt1(x.t.notaSum / x.t.notaN)}`, pid: x.p.id });
+  if ((x = pick(y => y.t.notaMax, 'max', y => y.t.notaN >= 1))) out.push({ i: '🌟', t: 'La nota más alta', d: `Se sacó un ${fmt1(x.t.notaMax)}`, pid: x.p.id });
+  if ((x = pick(y => y.t.notaMin, 'min', y => y.t.notaN >= 1))) out.push({ i: '🫠', t: 'La nota más baja', d: `Se sacó un ${fmt1(x.t.notaMin)}`, pid: x.p.id });
+  if ((x = pick(y => y.t.fails, 'max', y => y.t.fails > 0))) out.push({ i: '🔁', t: 'Repitente oficial', d: `Reprobó ${x.t.fails} ${x.t.fails > 1 ? 'veces' : 'vez'}`, pid: x.p.id });
+  if ((x = pick(y => y.t.estudios, 'max', y => y.t.estudios > 0))) out.push({ i: '📖', t: 'Ratón de biblioteca', d: `Se quedó estudiando ${x.t.estudios} ${x.t.estudios > 1 ? 'turnos' : 'turno'}`, pid: x.p.id });
+  if ((x = pick(y => y.t.buenas, 'max', y => y.t.buenas > 0))) out.push({ i: '🤝', t: 'Buena onda', d: `Ayudó ${x.t.buenas} ${x.t.buenas > 1 ? 'veces' : 'vez'} a otros`, pid: x.p.id });
+  if ((x = pick(y => y.t.malas, 'max', y => y.t.malas > 0))) out.push({ i: '😈', t: 'Saboteador', d: `Perjudicó ${x.t.malas} ${x.t.malas > 1 ? 'veces' : 'vez'} a otros`, pid: x.p.id });
+  if ((x = pick(y => y.t.pillado, 'max', y => y.t.pillado > 0))) out.push({ i: '🚨', t: 'Lo pillaron', d: `Lo pillaron ${x.t.pillado} ${x.t.pillado > 1 ? 'veces' : 'vez'} haciendo trampa`, pid: x.p.id });
+  if ((x = pick(y => y.t.gasto, 'max', y => y.t.gasto > 0))) out.push({ i: '🛍️', t: 'Comprador compulsivo', d: `Gastó ${fmt(x.t.gasto)} en la tienda`, pid: x.p.id });
+  return out;
+}
 function score(s) {
   const L = s.leaders || {};
   return s.players.map(p => {
@@ -1216,7 +1248,7 @@ function botAction(s) {
       const riv = rivales(s, p), tg = riv.length ? riv[Math.floor(r1 * riv.length)].id : null;
       if (r0 < 0.07 && p.estudio !== s.round - 1 && p.k < p.v) return { type: 'pre', pid: p.id, what: 'estudiar' };
       if (r0 < 0.22) { const ok = Object.keys(TIENDA).filter(k => p.m >= TIENDA[k].cost + 300 && (!TIENDA[k].target || tg)); if (ok.length) return { type: 'pre', pid: p.id, what: 'tienda', id: ok[Math.floor(r1 * ok.length)], target: tg }; }
-      else if (r0 < 0.34 && tg) { const ks = Object.keys(SOCIAL); return { type: 'pre', pid: p.id, what: 'social', id: ks[Math.floor(r1 * ks.length)], target: tg }; }
+      else if (r0 < 0.34 && tg) { const ks = Object.keys(SOCIAL); const id = ks[Math.floor(r1 * ks.length)]; const o = riv.find(x => x.id === tg); if (SOCIAL[id].tipo !== 'perjudicar' || canHarm(s, p, o)) return { type: 'pre', pid: p.id, what: 'social', id, target: tg }; }
     }
     return { type: 'spin', pid: p.id };
   }
@@ -1235,6 +1267,6 @@ function botAction(s) {
   return { type: 'choose', value: v, pid: p.id };
 }
 
-return { TIENDA, SOCIAL, EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
+return { canHarm, premios, TIENDA, SOCIAL, EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
 })();
 if (typeof module !== 'undefined') module.exports = GAME;

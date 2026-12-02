@@ -187,6 +187,16 @@ wss.on('connection', ws => {
       case 'cer': // ceremonia final: el anfitrión marca el ritmo del podio para todos
         if (isHost && room.state && room.state.phase === 'end') room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, { t: 'cer', i: m.i, skip: !!m.skip }); });
         break;
+      case 'tut': // tutorial: el anfitrión marca el ritmo para todos
+        if (isHost && room.state) room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, { t: 'tut', i: +m.i || 0, done: !!m.done }); });
+        break;
+      case 'peek': { // qué está mirando el jugador de turno (tienda, estudiar, acciones con otros)
+        if (!room.state) break;
+        const cur = room.state.players[room.state.turn]; if (!cur || cur.id !== pidOf(seatI)) break;
+        const pk = { t: 'peek', pid: cur.id, what: String(m.what || '').slice(0, 12), item: String(m.item || '').slice(0, 12), target: String(m.target || '').slice(0, 4) };
+        room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, pk); });
+        break;
+      }
       case 'step': // quien tiene el turno avanzó una tarjeta: avanza en todas las pantallas
         room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, { t: 'step', i: m.i }); });
         break;

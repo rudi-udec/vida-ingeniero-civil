@@ -195,6 +195,11 @@ header.top h1 { font-size: 16px; flex: 1; min-width: 0; white-space: nowrap; ove
 .deco .dprops span { animation: ujBob 2.4s ease-in-out infinite; display: inline-block; }
 .deco .dname { font-size: 11px; font-weight: 700; color: #1d2430; background: #fff7e0; border: 1.5px solid #1d2430; border-radius: 999px; padding: 1px 8px; }
 .deco .dprof svg { border: 2.5px solid #1d2430; border-radius: 12px; background: #f5efe0; box-shadow: 0 3px 0 #1d2430; }
+#peekBar { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 23; display: flex; gap: 8px; align-items: center; max-width: min(560px, 92vw); background: #fff; border: 2.5px solid var(--tinta); border-radius: 999px; padding: 6px 14px; font-size: 14px; box-shadow: 0 4px 0 var(--tinta); animation: pop .25s; }
+#peekBar.hidden { display: none; } #peekBar .pkEye { font-size: 18px; }
+.premio { display: grid; grid-template-columns: 40px 34px minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 8px; border: 2px solid var(--tinta); border-radius: 12px; background: #fff; animation: pop .3s; }
+.premio .pi { font-size: 28px; text-align: center; } .premio b { display: block; font-size: 15px; } .premio small { color: var(--gris); }
+.premios { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
 .needN { font-family: 'Bowlby One', sans-serif; font-size: 30px; background: #ffc23c; border: 3px solid var(--tinta); border-radius: 14px; padding: 2px 16px; }
 .mods { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .mod { display: inline-flex; gap: 3px; align-items: center; font-weight: 800; border: 2px solid var(--tinta); border-radius: 999px; padding: 2px 10px; background: #fff; font-size: 15px; }
@@ -416,6 +421,7 @@ input[type=range] { width: 100%; accent-color: #1d2430; }
 <div id="spinLayer" class="spinLayer hidden" aria-live="polite"><div class="spinBox"><h3 id="spinWho"></h3><div class="waitmsg" id="spinWhy"></div><div id="bigWheel"></div><div class="bignum" id="bigNum"></div></div></div>
 <div id="banner" class="banner hidden" aria-live="polite"></div>
 <div id="verTag" aria-label="Versión del juego"></div>
+<div id="peekBar" class="hidden" role="status" aria-live="polite"></div>
 <div id="uiJefe" aria-live="polite"></div>
 <div id="cer" class="cer hidden" aria-live="polite"><div class="cerBox"><div id="cerHost"></div><div id="cerStage"></div><div class="row" id="cerCtl"><button class="btn" type="button" id="cerSkip">Saltar animación</button><button class="btn primary" type="button" id="cerNext">Siguiente ▶</button></div></div><div id="confetti"></div></div>
 <div id="duelLayer" class="spinLayer hidden" aria-live="polite"><div class="spinBox"><h3>Duelo</h3><div id="duelBox" class="duelBox"></div></div></div>
@@ -787,7 +793,8 @@ function newGame({ players, seed, timer }) {
       pos: BOARD.start, m: CFG.plataInicial, k: 0, v: 0, c: 0, crown: false, lucky: null,
       via: null, fin: null, becaLost: false, ayudante: false, passed: {}, fails: {},
       mencion: null, titulo: null, guia: null, pega: null, nivel: 0,
-      pareja: false, mascota: false, hermanos: false, casa: false,
+      pareja: false, mascota: false, hermanos: false, casa: false, harm: {},
+      st: { spinSum: 0, spinN: 0, notaSum: 0, notaN: 0, notaMax: 0, notaMin: 8, fails: 0, estudios: 0, malas: 0, buenas: 0, compras: 0, gasto: 0, pillado: 0 },
       stuck: null, skip: 0, finished: false, finishRank: 0, turnsLeft: null,
     })),
     pending: { kind: 'spin', reason: 'orden', label: 'Girar para el orden' },
@@ -898,7 +905,7 @@ function advance(s) {
 }
 function endTurn(s) { computeLeaders(s); s.pending = null; advance(s); beginTurn(s); }
 function gameOver(s) { return s.players.every(p => p.finished || (p.turnsLeft !== null && p.turnsLeft <= 0)); }
-function endGame(s) { computeLeaders(s); s.phase = 'end'; s.pending = null; s.results = score(s); log(s, 'Se terminó la partida.'); }
+function endGame(s) { computeLeaders(s); s.phase = 'end'; s.pending = null; s.results = score(s); s.premios = premios(s); log(s, 'Se terminó la partida.'); }
 
 function ask(s, kind, ctx) {
   const p = cur(s);
@@ -980,13 +987,15 @@ const SOCIAL = {
   calcu: { name: 'Esconderle la calculadora', icon: '🧮', tipo: 'perjudicar', desc: 'Gira: 6+ el otro pierde su próximo turno · si no, te pillan: −2 🎉 y −$200.000' },
 };
 const rivales = (s, p) => s.players.filter(o => o !== p && !o.finished);
+// Para perjudicar otra vez a la misma persona hay que dejar pasar al menos un turno tuyo
+const canHarm = (s, p, o) => !(p.harm && p.harm[o.id] !== undefined && s.round - p.harm[o.id] < 2);
 function canPre(s, p) { const P = s.pending; return !!(P && P.kind === 'spin' && P.reason === 'move' && P.pre && s.phase === 'play' && !p.finished); }
 function doPre(s, p, a) {
   const P = s.pending, d10 = () => 1 + Math.floor(rngNext(s) * 10);
   if (a.what === 'estudiar') {
     if (p.estudio === s.round - 1) return false; // no dos turnos seguidos
     const n = d10(); const e = n >= 7 ? { k: 3 } : n <= 2 ? { k: 1, v: -1 } : { k: 2 };
-    p.estudio = s.round;
+    p.estudio = s.round; ST(p).estudios++; suerte(p, n);
     apply(s, p, e, 'estudiar');
     log(s, `${p.name} se quedó estudiando en vez de girar.`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: '📖 Te quedaste estudiando', dice: n, text: n >= 7 ? `Sacaste ${n}: ¡estudio productivo! Hoy no avanzas.` : n <= 2 ? `Sacaste ${n}: te encerraste todo el día y no viste a nadie. Hoy no avanzas.` : `Sacaste ${n}: avanzaste materia. Hoy no avanzas en el tablero.` });
@@ -995,7 +1004,7 @@ function doPre(s, p, a) {
   if (a.what === 'tienda') {
     const it = TIENDA[a.id]; if (!it || p.m < it.cost) return false;
     const o = it.target ? rivales(s, p).find(x => x.id === a.target) : null; if (it.target && !o) return false;
-    apply(s, p, { m: -it.cost }, it.name);
+    apply(s, p, { m: -it.cost }, it.name); ST(p).compras++; ST(p).gasto += it.cost;
     let text = `Compraste: ${it.name}.`, n = null;
     if (it.e) apply(s, p, it.e, it.name);
     if (a.id === 'libro') { n = d10(); if (n >= 6) { apply(s, p, { k: 2 }, 'libro'); text += ` Sacaste ${n}: ¡estaba buenísimo!`; } else text += ` Sacaste ${n}: venía todo mal subrayado.`; }
@@ -1008,11 +1017,15 @@ function doPre(s, p, a) {
   }
   if (a.what === 'social') {
     const it = SOCIAL[a.id], o = rivales(s, p).find(x => x.id === a.target); if (!it || !o) return false;
+    if (it.tipo === 'perjudicar' && !canHarm(s, p, o)) return false;
+    if (it.tipo === 'perjudicar') { p.harm = p.harm || {}; p.harm[o.id] = s.round; ST(p).malas++; } else if (it.tipo === 'ayudar') ST(p).buenas++;
     let text = '', n = null;
     if (a.id === 'apuntes') { apply(s, o, { k: 1 }, `apuntes de ${p.name}`); apply(s, p, { v: 1 }, 'buena onda'); text = `Le pasaste tus apuntes a ${o.name}.`; }
     if (a.id === 'carrete') { apply(s, p, { v: 1 }, 'carrete'); apply(s, o, { v: 1, k: -1 }, `carrete con ${p.name}`); n = d10(); if (n >= 9) { apply(s, p, { m: -200 }, 'se pasó la mano'); apply(s, o, { m: -200 }, 'se pasó la mano'); text = `Salieron con ${o.name}. Sacaste ${n}: se les pasó la mano y gastaron de más.`; } else text = `Salieron con ${o.name}. Sacaste ${n}: buena noche.`; }
     if (a.id === 'copiar') { n = d10(); if (n >= 5) { apply(s, p, { k: 1 }, 'copia'); apply(s, o, { v: -1 }, `${p.name} le copió`); text = `Sacaste ${n}: le copiaste a ${o.name} y no te pillaron. ${o.name} quedó picado.`; } else { apply(s, p, { k: -2 }, 'te pillaron copiando'); text = `Sacaste ${n}: ¡te pillaron copiándole a ${o.name}!`; } }
     if (a.id === 'calcu') { n = d10(); if (n >= 6) { o.skip = (o.skip || 0) + 1; text = `Sacaste ${n}: le escondiste la calculadora a ${o.name}. Pierde su próximo turno buscándola.`; } else { apply(s, p, { v: -2, m: -200 }, 'te pillaron'); text = `Sacaste ${n}: ${o.name} te pilló con su calculadora. Quedaste mal con todos.`; } }
+    if (n !== null) suerte(p, n);
+    if (/te pillaron|te pilló/.test(text)) ST(p).pillado++;
     log(s, `${p.name} → ${o.name}: ${it.name}.`, p.id);
     fx(s, { kind: 'card', pid: p.id, title: `${it.icon} ${it.name}`, text, dice: n, target: o.id });
     P.pre = false; return true;
@@ -1069,6 +1082,7 @@ function doSpin(s, p) {
     else if (p.mencion) { n = 1 + Math.floor(rngNext(s) * 5); wheel = 'corta'; } // vida profesional: pasos más cortos
   }
   fx(s, { kind: 'spin', pid: p.id, n, reason: P.reason, wheel });
+  if (wheel === 'normal') suerte(p, n); else if (wheel === 'corta') suerte(p, n * 2 - 0.5);
   lucky(s, p, n);
   if (P.reason === 'move') {
     let steps = n; const why = [];
@@ -1095,7 +1109,7 @@ function doSpin(s, p) {
     return endTurn(s);
   }
   if (P.reason === 'defensa') {
-    const t = guiaTier(s, p.mencion, p.guia); const g = GUIA[t]; const need = needDefensa(s, p);
+    const t = guiaTier(s, p.mencion, p.guia); const g = GUIA[t]; const need = needDefensa(s, p); anotar(p, notaV(n, need));
     if (n >= need) {
       p.stuck = null; const extra = p.titulo === 'magister' ? 2 : 0;
       apply(s, p, { k: g.k + extra, c: g.contacto }, 'defensa aprobada');
@@ -1275,12 +1289,16 @@ function modsAscenso(s, p, node) {
   return mods;
 }
 // Nota chilena (1,0 a 7,0) a partir del número de la ruleta: llegar al mínimo es un 4,0
-function nota(n, need) {
+function notaV(n, need) {
   need = Math.min(10, Math.max(2, need || 6));
-  const v = n >= need ? 4 + (need >= 10 ? 3 : (n - need) / (10 - need) * 3) : 1 + (n - 1) / (need - 1) * 2.9;
-  return v.toFixed(1).replace('.', ',');
+  return Math.round((n >= need ? 4 + (need >= 10 ? 3 : (n - need) / (10 - need) * 3) : 1 + (n - 1) / (need - 1) * 2.9) * 10) / 10;
 }
+function nota(n, need) { return notaV(n, need).toFixed(1).replace('.', ','); }
+const ST = p => p.st || (p.st = { spinSum: 0, spinN: 0, notaSum: 0, notaN: 0, notaMax: 0, notaMin: 8, fails: 0, estudios: 0, malas: 0, buenas: 0, compras: 0, gasto: 0, pillado: 0 });
+function anotar(p, v) { const t = ST(p); t.notaSum += v; t.notaN++; t.notaMax = Math.max(t.notaMax, v); t.notaMin = Math.min(t.notaMin, v); }
+function suerte(p, n) { const t = ST(p); t.spinSum += n; t.spinN++; }
 function rendir(s, p, n, carry, retry) {
+  { const u0 = umbralFiltro(s, p, NODE(p.stuck.node)); anotar(p, notaV(n, u0.need)); if (n < u0.need) ST(p).fails++; }
   const node = NODE(p.stuck.node); const u = umbralFiltro(s, p, node);
   if ((p.fails[node.id] || 0) >= 2) apply(s, p, { m: -CFG.carta, v: -1 }, 'carta');
   if (n >= u.need) {
@@ -1615,6 +1633,26 @@ function tareaEnd(s) {
 }
 
 // ---------- Puntaje ----------
+// Premios honorarios del final: premian otras facetas del juego (no dan puntos)
+function premios(s) {
+  const P = s.players.map(p => ({ p, t: ST(p) }));
+  const out = [];
+  const pick = (f, best, ok) => { const c = P.filter(x => ok(x)); if (!c.length) return null; c.sort((a, b) => best === 'max' ? f(b) - f(a) : f(a) - f(b)); return c[0]; };
+  const fmt1 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+  let x;
+  if ((x = pick(y => y.t.spinSum / y.t.spinN, 'min', y => y.t.spinN >= 6))) out.push({ i: '🐈‍⬛', t: 'Peor suerte', d: `Promedio de ${fmt1(x.t.spinSum / x.t.spinN)} en la ruleta`, pid: x.p.id });
+  if ((x = pick(y => y.t.spinSum / y.t.spinN, 'max', y => y.t.spinN >= 6))) out.push({ i: '🍀', t: 'Mejor suerte', d: `Promedio de ${fmt1(x.t.spinSum / x.t.spinN)} en la ruleta`, pid: x.p.id });
+  if ((x = pick(y => y.t.notaSum / y.t.notaN, 'max', y => y.t.notaN >= 2))) out.push({ i: '📝', t: 'Mejor promedio de notas', d: `Promedio ${fmt1(x.t.notaSum / x.t.notaN)}`, pid: x.p.id });
+  if ((x = pick(y => y.t.notaMax, 'max', y => y.t.notaN >= 1))) out.push({ i: '🌟', t: 'La nota más alta', d: `Se sacó un ${fmt1(x.t.notaMax)}`, pid: x.p.id });
+  if ((x = pick(y => y.t.notaMin, 'min', y => y.t.notaN >= 1))) out.push({ i: '🫠', t: 'La nota más baja', d: `Se sacó un ${fmt1(x.t.notaMin)}`, pid: x.p.id });
+  if ((x = pick(y => y.t.fails, 'max', y => y.t.fails > 0))) out.push({ i: '🔁', t: 'Repitente oficial', d: `Reprobó ${x.t.fails} ${x.t.fails > 1 ? 'veces' : 'vez'}`, pid: x.p.id });
+  if ((x = pick(y => y.t.estudios, 'max', y => y.t.estudios > 0))) out.push({ i: '📖', t: 'Ratón de biblioteca', d: `Se quedó estudiando ${x.t.estudios} ${x.t.estudios > 1 ? 'turnos' : 'turno'}`, pid: x.p.id });
+  if ((x = pick(y => y.t.buenas, 'max', y => y.t.buenas > 0))) out.push({ i: '🤝', t: 'Buena onda', d: `Ayudó ${x.t.buenas} ${x.t.buenas > 1 ? 'veces' : 'vez'} a otros`, pid: x.p.id });
+  if ((x = pick(y => y.t.malas, 'max', y => y.t.malas > 0))) out.push({ i: '😈', t: 'Saboteador', d: `Perjudicó ${x.t.malas} ${x.t.malas > 1 ? 'veces' : 'vez'} a otros`, pid: x.p.id });
+  if ((x = pick(y => y.t.pillado, 'max', y => y.t.pillado > 0))) out.push({ i: '🚨', t: 'Lo pillaron', d: `Lo pillaron ${x.t.pillado} ${x.t.pillado > 1 ? 'veces' : 'vez'} haciendo trampa`, pid: x.p.id });
+  if ((x = pick(y => y.t.gasto, 'max', y => y.t.gasto > 0))) out.push({ i: '🛍️', t: 'Comprador compulsivo', d: `Gastó ${fmt(x.t.gasto)} en la tienda`, pid: x.p.id });
+  return out;
+}
 function score(s) {
   const L = s.leaders || {};
   return s.players.map(p => {
@@ -1639,7 +1677,7 @@ function botAction(s) {
       const riv = rivales(s, p), tg = riv.length ? riv[Math.floor(r1 * riv.length)].id : null;
       if (r0 < 0.07 && p.estudio !== s.round - 1 && p.k < p.v) return { type: 'pre', pid: p.id, what: 'estudiar' };
       if (r0 < 0.22) { const ok = Object.keys(TIENDA).filter(k => p.m >= TIENDA[k].cost + 300 && (!TIENDA[k].target || tg)); if (ok.length) return { type: 'pre', pid: p.id, what: 'tienda', id: ok[Math.floor(r1 * ok.length)], target: tg }; }
-      else if (r0 < 0.34 && tg) { const ks = Object.keys(SOCIAL); return { type: 'pre', pid: p.id, what: 'social', id: ks[Math.floor(r1 * ks.length)], target: tg }; }
+      else if (r0 < 0.34 && tg) { const ks = Object.keys(SOCIAL); const id = ks[Math.floor(r1 * ks.length)]; const o = riv.find(x => x.id === tg); if (SOCIAL[id].tipo !== 'perjudicar' || canHarm(s, p, o)) return { type: 'pre', pid: p.id, what: 'social', id, target: tg }; }
     }
     return { type: 'spin', pid: p.id };
   }
@@ -1658,7 +1696,7 @@ function botAction(s) {
   return { type: 'choose', value: v, pid: p.id };
 }
 
-return { TIENDA, SOCIAL, EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
+return { canHarm, premios, TIENDA, SOCIAL, EVENTOS, DIST, progreso, TOKENS, COLORS, CFG, BOARD, NODE, PEGAS, MENCIONES, PROFES_MEN, GUIA, LIDER, newGame, reduce, botAction, score, bono, fmt, tierOf, umbralFiltro };
 })();
 if (typeof module !== 'undefined') module.exports = GAME;
 
@@ -1910,14 +1948,27 @@ const TUTORIAL = [
   'Avancen del Arco a la Consultora. Las estrellas rojas son ramos filtro: hay que aprobarlos para seguir. Los signos $ solo pagan si caen justo ahí, y los que trabajan ganan un poco cada ronda.',
   'Gana quien junte más Plata, Conocimiento y Vida Social. Desde el tercer año pueden pasar eventos inesperados: paros, cambios de jefe, terremotos… ¡Suerte!',
 ];
+const TUT = { i: 0, done: false, wake: null };
+function tutRemote(m) { if (m.done) TUT.done = true; else TUT.i = Math.max(TUT.i, m.i || 0); if (TUT.wake) TUT.wake(); }
 function tutorial() {
   return new Promise(res => {
-    let i = 0;
+    TUT.i = 0; TUT.done = false;
+    const lead = !NET.on || NET.host || !hostAlive();
+    let i = 0, fin = false;
+    const end = () => { if (fin) return; fin = true; TUT.wake = null; closeModal(); res(); };
     const step = () => {
-      openModal(`${hostBlock(stutter(TUTORIAL[i]), i === 0 || i === 3 ? 'happy' : 'neutral')}<div class="row"><button class="btn" type="button" id="tutSkip">Saltar</button><button class="btn primary" type="button" id="tutNext">${i < TUTORIAL.length - 1 ? 'Siguiente' : '¡A jugar!'}</button></div>`);
-      $('#tutNext').onclick = () => { SND.play('card'); i++; if (i < TUTORIAL.length) step(); else { closeModal(); res(); } };
-      $('#tutSkip').onclick = () => { closeModal(); res(); };
+      const ctl = lead ? `<div class="row"><button class="btn" type="button" id="tutSkip">Saltar${NET.on ? ' (para todos)' : ''}</button><button class="btn primary" type="button" id="tutNext">${i < TUTORIAL.length - 1 ? 'Siguiente' : '¡A jugar!'}</button></div>`
+        : `<div class="waitmsg">⏳ El anfitrión de la sala avanza la explicación para todos…</div>`;
+      openModal(`${hostBlock(stutter(TUTORIAL[i]), i === 0 || i === 3 ? 'happy' : 'neutral')}${ctl}`);
+      if (lead) {
+        $('#tutNext').onclick = () => { SND.play('card'); i++; if (NET.on) send(i < TUTORIAL.length ? { t: 'tut', i } : { t: 'tut', done: true }); if (i < TUTORIAL.length) step(); else end(); };
+        $('#tutSkip').onclick = () => { if (NET.on) send({ t: 'tut', done: true }); end(); };
+      }
     };
+    if (!lead) {
+      TUT.wake = () => { if (TUT.done || TUT.i >= TUTORIAL.length) return end(); if (TUT.i !== i) { i = TUT.i; SND.play('card'); step(); } };
+      setTimeout(() => { if (!fin && !hostAlive()) end(); }, 120000);
+    }
     step();
   });
 }
@@ -1990,6 +2041,8 @@ function onMsg(m) {
   if (m.t === 'joined') { NET.on = true; NET.code = m.code; NET.token = m.token; store.set('vic-session', { code: m.code, token: m.token }); return; }
   if (m.t === 'step') { stepDone(m.i); return; }
   if (m.t === 'cer') { cerRemote(m); return; }
+  if (m.t === 'tut') { tutRemote(m); return; }
+  if (m.t === 'peek') { showPeek(m); return; }
   if (m.t === 'chat') { m.msg.mine = m.msg.i === +String(NET.me || 'p-1').slice(1); addChat(m.msg); return; }
   if (m.t === 'chatlog') { $('#chatList').innerHTML = ''; (m.list || []).forEach(x => addChat(x, true)); return; }
   if (m.t === 'room') {
@@ -2477,6 +2530,8 @@ setInterval(() => { if (!S || !clock.start || S.phase === 'end') return; const t
 const BOT_CARD_MS = 3200;
 // Sincronización de "Seguir": quien tiene el turno avanza las tarjetas para todos
 const stepWait = {}, stepSeen = new Set();
+// El anfitrión (asiento 1) marca el ritmo de eventos, tutorial y ceremonia; si se fue, cada uno avanza lo suyo
+function hostAlive() { const h = NET.room && NET.room.seats && NET.room.seats[0]; return !!(h && h.connected && !h.bot); }
 function stepDone(i) { stepSeen.add(i); if (stepWait[i]) { stepWait[i](); delete stepWait[i]; } }
 
 let lastPlayers = null;
@@ -2588,6 +2643,7 @@ async function playState(next) {
 function enqueue(state) { queue.push(state); pump(); }
 async function pump() {
   if (busy) return;
+  if (queue.length && $('#peekBar')) $('#peekBar').classList.add('hidden');
   while (queue.length) {
     const st = queue.shift();
     NET.waiting = false;
@@ -2664,31 +2720,58 @@ function startTimer() {
 }
 function clearTimer() { clearInterval(timerId); timerId = 0; $('#timer').textContent = '—'; }
 // Acciones antes de girar
-function preTargets(cb, title) {
+function peek(o) { if (NET.on) send(Object.assign({ t: 'peek' }, o)); }
+const peekClose = () => { closeModal(); peek({ what: 'close' }); };
+function showPeek(m) {
+  if (!S) return;
+  const p = S.players.find(x => x.id === m.pid); if (!p) return;
+  const bar = $('#peekBar');
+  if (m.what === 'close' || !m.what) { bar.classList.add('hidden'); return; }
+  const T = G.TIENDA, X = G.SOCIAL, o = m.target && S.players.find(x => x.id === m.target);
+  let txt = '';
+  if (m.what === 'estudiar') txt = `📖 <b>${esc(p.name)}</b> está pensando en quedarse estudiando…`;
+  if (m.what === 'tienda') txt = m.item && T[m.item] ? `🛒 <b>${esc(p.name)}</b> mira en la tienda: ${T[m.item].icon} <b>${esc(T[m.item].name)}</b> (${money(-T[m.item].cost)})` : `🛒 <b>${esc(p.name)}</b> está en la tienda…`;
+  if (m.what === 'social') txt = m.item && X[m.item] ? `${X[m.item].icon} <b>${esc(p.name)}</b> quiere <b>${esc(X[m.item].name.toLowerCase())}</b>${o ? ` con <b>${esc(o.name)}</b>` : '… y está eligiendo a quién'}` : `🤝 <b>${esc(p.name)}</b> está viendo qué hacer con los demás…`;
+  if (!txt) return;
+  bar.innerHTML = `<span class="pkEye">👀</span><span>${txt}</span>`; bar.classList.remove('hidden');
+  bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+  SND.play('tick');
+}
+function preTargets(cb, title, tipo, item, what) {
   const me = S.players[S.turn], riv = S.players.filter(o => o !== me && !o.finished);
-  openModal(`<h2>${esc(title)}</h2><p class="lead">¿Con quién?</p><div class="opts">${riv.map(o => `<button type="button" class="opt" data-t="${o.id}"><b>${hatSvg(o, 26)} ${esc(o.name)}</b><span>${money(o.m)} · ${o.k} 📚 · ${o.v} 🎉</span></button>`).join('')}</div><div class="row"><button class="btn" type="button" id="preBack">Volver</button></div>`);
-  $('#preBack').onclick = closeModal;
-  document.querySelectorAll('#modal [data-t]').forEach(b => b.onclick = () => cb(b.dataset.t));
+  const blocked = o => tipo === 'perjudicar' && !G.canHarm(S, me, o);
+  peek({ what, item });
+  openModal(`<h2>${esc(title)}</h2><p class="lead">¿Con quién?</p><div class="opts">${riv.map(o => `<button type="button" class="opt" data-t="${o.id}" ${blocked(o) ? 'disabled' : ''}><b>${hatSvg(o, 26)} ${esc(o.name)}</b><span>${blocked(o) ? '⏳ Ya lo perjudicaste: espera 1 turno' : `${money(o.m)} · ${o.k} 📚 · ${o.v} 🎉`}</span></button>`).join('')}</div><div class="row"><button class="btn" type="button" id="preBack">Volver</button></div>`);
+  $('#preBack').onclick = peekClose;
+  document.querySelectorAll('#modal [data-t]').forEach(b => {
+    b.onclick = () => cb(b.dataset.t);
+    b.addEventListener('pointerenter', () => peek({ what, item, target: b.dataset.t }));
+  });
 }
 function preMenu(kind) {
   if (!S || !myTurn() || busy) return;
   const me = S.players[S.turn], pid = me.id;
   if (kind === 'estudiar') {
     openModal(`<h2>📖 ¿Te quedas estudiando?</h2><p class="lead">En vez de girar, estudias este turno. Gira el dado:</p><div class="opts"><div class="opt" style="cursor:default"><span>${effHtml('+3 Conocimiento')}</span><b>7 a 10: estudio productivo</b></div><div class="opt" style="cursor:default"><span>${effHtml('+2 Conocimiento')}</span><b>3 a 6: avanzas materia</b></div><div class="opt" style="cursor:default"><span>${effHtml('+1 Conocimiento, −1 Vida Social')}</span><b>1 o 2: te encerraste</b></div></div><p class="note">No avanzas en el tablero y no puedes estudiar dos turnos seguidos.</p><div class="row"><button class="btn" type="button" id="preBack">Mejor giro</button><button class="btn primary" type="button" id="preGo">📖 Estudiar</button></div>`);
-    $('#preBack').onclick = closeModal; $('#preGo').onclick = () => act({ type: 'pre', pid, what: 'estudiar' });
+    peek({ what: 'estudiar' });
+    $('#preBack').onclick = peekClose; $('#preGo').onclick = () => act({ type: 'pre', pid, what: 'estudiar' });
     return;
   }
   if (kind === 'tienda') {
     const T = G.TIENDA;
     openModal(`<h2>🛒 Tienda</h2><p class="lead">Una compra por turno; después giras igual. Tienes ${money(me.m)}.</p><div class="shop">${Object.entries(T).map(([k, it]) => `<button type="button" class="shopItem" data-it="${k}" ${me.m < it.cost ? 'disabled' : ''}><span class="ic">${it.icon}</span><b>${esc(it.name)}</b><span class="price">${money(-it.cost)}</span><small>${esc(it.desc)}</small>${it.azar ? '<em>🎲 azar</em>' : ''}</button>`).join('')}</div><div class="row"><button class="btn" type="button" id="preBack">Cerrar</button></div>`);
-    $('#preBack').onclick = closeModal;
-    document.querySelectorAll('#modal [data-it]').forEach(b => b.onclick = () => { const it = T[b.dataset.it]; if (it.target) preTargets(t => act({ type: 'pre', pid, what: 'tienda', id: b.dataset.it, target: t }), `${it.icon} ${it.name}`); else act({ type: 'pre', pid, what: 'tienda', id: b.dataset.it }); });
+    peek({ what: 'tienda' });
+    $('#preBack').onclick = peekClose;
+    document.querySelectorAll('#modal [data-it]').forEach(b => b.addEventListener('pointerenter', () => peek({ what: 'tienda', item: b.dataset.it })));
+    document.querySelectorAll('#modal [data-it]').forEach(b => b.onclick = () => { const it = T[b.dataset.it]; if (it.target) preTargets(t => act({ type: 'pre', pid, what: 'tienda', id: b.dataset.it, target: t }), `${it.icon} ${it.name}`, null, b.dataset.it, 'tienda'); else act({ type: 'pre', pid, what: 'tienda', id: b.dataset.it }); });
     return;
   }
   const X = G.SOCIAL, TAG = { ayudar: ['🤝 Ayudar', 'pos'], mixto: ['🎲 Mixto', 'base'], perjudicar: ['😈 Perjudicar', 'neg'] };
   openModal(`<h2>🤝 Con otros jugadores</h2><p class="lead">Una acción por turno; después giras igual.</p><div class="shop">${Object.entries(X).map(([k, it]) => `<button type="button" class="shopItem" data-so="${k}"><span class="ic">${it.icon}</span><b>${esc(it.name)}</b><span class="mod ${TAG[it.tipo][1]}">${TAG[it.tipo][0]}</span><small>${esc(it.desc)}</small></button>`).join('')}</div><div class="row"><button class="btn" type="button" id="preBack">Cerrar</button></div>`);
-  $('#preBack').onclick = closeModal;
-  document.querySelectorAll('#modal [data-so]').forEach(b => b.onclick = () => { const it = X[b.dataset.so]; preTargets(t => act({ type: 'pre', pid, what: 'social', id: b.dataset.so, target: t }), `${it.icon} ${it.name}`); });
+  peek({ what: 'social' });
+  $('#preBack').onclick = peekClose;
+  document.querySelectorAll('#modal [data-so]').forEach(b => b.addEventListener('pointerenter', () => peek({ what: 'social', item: b.dataset.so })));
+  document.querySelectorAll('#modal [data-so]').forEach(b => b.onclick = () => { const it = X[b.dataset.so]; preTargets(t => act({ type: 'pre', pid, what: 'social', id: b.dataset.so, target: t }), `${it.icon} ${it.name}`, it.tipo, b.dataset.so, 'social'); });
 }
 document.querySelectorAll('#preRow [data-pre]').forEach(b => b.addEventListener('click', () => { SND.unlock(); preMenu(b.dataset.pre); }));
 $('#actionBtn').addEventListener('click', () => {
@@ -2723,10 +2806,11 @@ function showCard(f, p, actor) {
     const actorP = actor || p;
     // Los eventos se confirman siempre a mano (cada persona en su pantalla) para poder leerlos
     const humanHere = NET.on || S.players.some(q => !q.bot);
-    const iCtrl = isEv && humanHere ? true : NET.on ? actorP.id === NET.me : !actorP.bot;
-    const auto = !iCtrl && (actorP.bot || opts.fastNow);
+    const evLead = NET.on ? (NET.host || !hostAlive()) : humanHere;
+    const iCtrl = isEv ? evLead : NET.on ? actorP.id === NET.me : !actorP.bot;
+    const auto = !iCtrl && (isEv ? !NET.on : (actorP.bot || opts.fastNow));
     const wait = f.wait && iCtrl && actorP.id === p.id && (NET.on ? p.id === NET.me : !p.bot);
-    const ctrl = iCtrl ? `<button class="btn primary" type="button" id="cardOk">${wait ? 'Girar' : 'Seguir'}</button>` : `<div class="waitmsg">${auto ? 'Avanza solo en unos segundos…' : `Esperando a que ${esc(actorP.name)} presione Seguir…`}</div>`;
+    const ctrl = iCtrl ? `<button class="btn primary" type="button" id="cardOk">${wait ? 'Girar' : 'Seguir'}</button>` : `<div class="waitmsg">${auto ? 'Avanza solo en unos segundos…' : isEv ? '⏳ El anfitrión de la sala avanza el evento para todos…' : `Esperando a que ${esc(actorP.name)} presione Seguir…`}</div>`;
     if (isEv) SND.play(f.ended ? 'card' : 'event'); else if (f.good) SND.play('good'); else if (/Reprobaste|Sin |Correcciones|Sigues modelando/.test(f.title)) SND.play('bad'); else SND.play('card');
     if (f.deltas && f.deltas.some(d => d.key === 'm' && d.val > 0)) setTimeout(() => SND.play('coin'), 250);
     openModal(isEv ? `<div class="card evcard" style="display:grid;gap:10px">
@@ -2744,7 +2828,7 @@ function showCard(f, p, actor) {
       ${f.text ? `<p class="lead">${esc(f.text)}</p>` : ''}
       ${f.nota ? `<div class="need"><span class="needN notaN ${/^[4-7]/.test(f.nota) ? 'ok' : 'ko'}">📝 ${esc(f.nota)}</span></div>` : ''}
       ${f.dice ? `<div class="need"><span class="needN dice">🎲 ${f.dice}</span></div>` : ''}
-      ${f.cambio ? `<div class="cambioTag ${f.cambio.d < 0 ? 'ok' : f.cambio.d > 0 ? 'ko' : ''}"><span class="em">🔄</span><span><b>${esc(f.cambio.prof)}</b><small>Exigencia ${esc(f.cambio.dif)} · ${f.cambio.d < 0 ? '⬇️ más fácil' : f.cambio.d > 0 ? '⬆️ más difícil' : '↔️ igual'}</small></span></div>` : ''}
+      ${f.cambio ? `<div class="cambioTag ${f.cambio.d < 0 ? 'ok' : f.cambio.d > 0 ? 'ko' : ''}"><span class="em">🔄</span><span><b>${esc(f.cambio.prof || 'Otro profe')}</b><small>Exigencia ${esc(f.cambio.dif)} · ${f.cambio.d < 0 ? '⬇️ más fácil' : f.cambio.d > 0 ? '⬆️ más difícil' : '↔️ igual'}</small></span></div>` : ''}
       ${f.need ? modsHtml(f) : ''}
       ${ds}
       ${hostBlock(hostLine(f), hostExpr(f))}
@@ -2752,9 +2836,9 @@ function showCard(f, p, actor) {
     </div>`);
     let done = false;
     const fin = () => { if (done) return; done = true; delete stepWait[f.i]; if (wait) autoSpin = true; closeModal(); res(); };
-    if (iCtrl) { $('#cardOk').addEventListener('click', () => { SND.unlock(); if (NET.on && !isEv) send({ t: 'step', i: f.i }); fin(); }); $('#cardOk').focus(); }
+    if (iCtrl) { $('#cardOk').addEventListener('click', () => { SND.unlock(); if (NET.on && (!isEv || NET.host)) send({ t: 'step', i: f.i }); fin(); }); $('#cardOk').focus(); }
     else if (auto) setTimeout(fin, opts.fastNow ? 600 : isEv ? 9000 : BOT_CARD_MS);
-    else { if (stepSeen.has(f.i)) setTimeout(fin, 400); else { stepWait[f.i] = fin; setTimeout(fin, 45000); } }
+    else { if (stepSeen.has(f.i)) setTimeout(fin, 400); else { stepWait[f.i] = fin; setTimeout(fin, isEv ? 90000 : 45000); } }
   });
 }
 // Umbral con emojis: 🎯 base y cada modificador como ficha (detalle al tocar/pasar el mouse)
@@ -2826,7 +2910,7 @@ function isMine(p) { return NET.on ? p.id === NET.me : !p.bot; }
 function hatSvg(p, w) { return `<svg width="${w || 30}" height="${w || 30}" viewBox="0 -12 64 66" style="vertical-align:middle">${tokenPath(p.token, p.color, p.crown, p.id)}</svg>`; }
 // ================= Ceremonia final =================
 const CER = { gid: null, run: 0, next: null, skip: false, step: 0, remote: 0, waitIdx: 0 };
-const cerLead = () => !NET.on || NET.host; // online: el anfitrión marca el ritmo para todos
+const cerLead = () => !NET.on || NET.host || !hostAlive(); // online: el anfitrión marca el ritmo para todos
 function endCeremony() { if (CER.run && !$('#cer').classList.contains('hidden')) SND.mode('normal'); CER.run++; CER.skip = false; $('#cer').classList.add('hidden'); $('#confetti').innerHTML = ''; }
 // La ceremonia avanza solo cuando alguien presiona el botón (nada automático)
 function cerWait(label) {
@@ -2889,7 +2973,20 @@ async function showResults() {
     await cerSleep(700); if (!alive()) return;
   }
   stage.insertAdjacentHTML('beforeend', `<div class="modleg">🏁 primero en llegar · 👑 Mechón de Oro · 💰📚🎉 líder de la categoría · ⭐ lidera dos o más</div>`);
-  await cerWait('Ir al podio 🏆'); if (!alive()) return;
+  await cerWait('Premios honorarios 🏅'); if (!alive()) return;
+  const PR = S.premios || [];
+  if (PR.length) {
+    cerSay('Antes del podio, unos premios honorarios. No dan puntos, pero dan para conversar.', 'smug', true);
+    stage.innerHTML = `<h2>🏅 Premios honorarios</h2><div class="premios"></div>`;
+    for (const a of PR) {
+      const q = S.players.find(x => x.id === a.pid) || {};
+      stage.querySelector('.premios').insertAdjacentHTML('beforeend', `<div class="premio"><span class="pi">${a.i}</span>${hatSvg(Object.assign({}, q), 30)}<span><b>${esc(a.t)} · ${esc(q.name || '')}</b><small>${esc(a.d)}</small></span></div>`);
+      { const L = stage.querySelector('.premios'); L.scrollTop = L.scrollHeight; }
+      SND.play(/Peor|baja|Repitente|pillaron/.test(a.t) ? 'bad' : 'coin');
+      await cerSleep(800); if (!alive()) return;
+    }
+    await cerWait('Ir al podio 🏆'); if (!alive()) return;
+  }
   // Podio: del 3.º al 1.º
   const top = r.slice(0, 3), H = [150, 110, 80], places = ['1.º', '2.º', '3.º'], cols = [1, 0, 2];
   stage.innerHTML = `<h2>🏆 Podio</h2><div class="podium">${[1, 0, 2].map(i => top[i] ? `<div class="pod" data-pl="${i}" style="grid-column:${cols[i] + 1}"><div class="who">${hatSvg(Object.assign({}, top[i]), i ? 52 : 70)}<div class="pname" style="max-width:100%">${esc(top[i].name)}</div><div class="pts">${top[i].total} pts</div></div><div class="blk" style="height:${H[i]}px;background:${['#ffc23c', '#d9dde3', '#e3a874'][i]}">${places[i]}</div></div>` : `<div style="grid-column:${cols[i] + 1}"></div>`).join('')}</div>`;
@@ -2947,6 +3044,8 @@ $('#rulesBtn').addEventListener('click', () => { if (busy) return toast('Espera 
   ${hostBlock('Les explico lo esencial. Cualquier duda, me preguntan.')}
   <div style="display:grid;gap:6px;font-size:14px">
   <div><b>Antes de girar (una vez por turno):</b> 📖 <b>Estudiar</b> en vez de moverte (+1 a +3 📚 según el dado; no dos turnos seguidos), 🛒 <b>Tienda</b> (compras con tu plata, algunas con azar) o 🤝 <b>Con otros</b> (pasar apuntes, invitar a carretear, copiarle o esconderle la calculadora: algunas ayudan, otras perjudican y te pueden pillar). Después de la tienda o de la acción con otros, giras igual.</div>
+  <div><b>Juego online:</b> el anfitrión de la sala avanza la explicación inicial, los eventos y la ceremonia para que todos vayan al mismo ritmo. Cuando alguien abre la tienda, estudiar o las acciones con otros, los demás ven arriba qué está mirando.</div>
+  <div><b>Perjudicar:</b> después de perjudicar a alguien, tienes que dejar pasar al menos un turno tuyo antes de volver a perjudicar a esa misma persona.</div>
   <div><b>Ruletas:</b> 🟡 normal de 1 a 10; 🔵 desde que eliges mención avanzas con una ruleta de 1 a 5 (los ramos, ascensos y defensas siguen de 1 a 10); 🟠 la <b>ruleta dorada</b> (6 a 10) se compra en la tienda por ${G.fmt(G.CFG.ruletaDorada)}; 🟣 las tiradas de acciones usan su propia ruleta morada.</div>
   <div><b>Borrón post-certamen:</b> al aprobar un filtro pierdes 1 📚 si tenías más de 4 (se te olvida la mitad).</div>
   <div><b>Repetir un ramo:</b> antes de cada nuevo intento ves cuánto necesitas. Si apruebas en un intento repetido, avanzas solo la mitad de lo que sacaste (hacia abajo). Al reprobar, hay 50% de que cambie el profe por otro del área del ramo, con su propia exigencia.</div>
@@ -2991,7 +3090,7 @@ function placeChat(where) { const box = $('#chatBox'); (where === 'game' ? $('#c
 // El botón Salir flota sobre todo: se reserva su ancho real en la barra para que no tape nada
 function fitExit() { const b = $('#exitBtn'); if (b && b.offsetWidth) document.documentElement.style.setProperty('--exitW', b.offsetWidth + 'px'); }
 window.addEventListener('resize', fitExit); new ResizeObserver(fitExit).observe($('#exitBtn'));
-const VERSION = 'v0.8.8';
+const VERSION = 'v0.8.9';
 $('#verTag').textContent = 'La vida de un Ing. Civil · ' + VERSION;
 // ===== El jefe de carrera se pasea por el mapa cuando no está hablando =====
 const WANDER = {
