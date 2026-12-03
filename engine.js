@@ -354,7 +354,7 @@ for (const id in BOARD.nodes) { const n = BOARD.nodes[id]; if (n.name && CORTO[n
 const NODE = id => BOARD.nodes[id];
 
 // ---------- Estado ----------
-const COLORS = ['#e8442e', '#2f7de1', '#f2b705', '#24a35a', '#9b4dca', '#ef7d1a'];
+const COLORS = ['#e8442e', '#2f7de1', '#f2b705', '#24a35a', '#9b4dca', '#ef7d1a', '#e85d9e', '#17a2a2'];
 const TOKENS = ['casco', 'pisco', 'calculadora', 'plano', 'cono', 'cafe', 'huincha', 'escalimetro', 'energetica', 'probeta'];
 function newGame({ players, seed, timer }) {
   const s = {

@@ -10,7 +10,7 @@ const G = require('./engine.js');
 
 const PORT = process.env.PORT || 3000;
 const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
-const BOT_NAMES = ['Bot Mechón', 'Bot Memorista', 'Bot Ayudante', 'Bot Magíster', 'Bot Carretero', 'Bot Senior'];
+const BOT_NAMES = ['Bot Mechón', 'Bot Memorista', 'Bot Ayudante', 'Bot Magíster', 'Bot Carretero', 'Bot Senior', 'Bot Tesista', 'Bot Practicante'];
 const IDLE_MAX_MS = 25000;   // máximo que un bot espera a que los demás terminen de ver las tarjetas
 const BOT_DELAY_MS = +process.env.BOT_DELAY_MS || 2200;
 const DISCONNECTED_MS = 20000; // un humano desconectado pasa a jugar como bot tras este tiempo
@@ -40,6 +40,10 @@ function sendFotos(room, only) {
   const fotos = room.seats.map(x => x.foto || null);
   room.seats.forEach(x => { if (x.ws && (!only || x.ws === only)) send(x.ws, { t: 'fotos', fotos }); });
 }
+function relay(room, fromWs, msg) {
+  room.seats.forEach(x => { if (x.ws && x.ws !== fromWs) send(x.ws, msg); });
+  (room.screens || []).forEach(sc => { if (sc.ws !== fromWs) send(sc.ws, msg); });
+}
 function broadcast(room) {
   room.lastActive = Date.now();
   const s = room.state;
@@ -50,9 +54,16 @@ function broadcast(room) {
       t: 'room', code: room.code, host: i === 0, you: pidOf(i), timer: room.timer,
       seats: room.seats.map((x, j) => ({ name: x.name, bot: x.bot, token: x.look, av: x.av || null, connected: !!x.ws, you: j === i })),
       state: s, elapsed: room.startedAt ? Date.now() - room.startedAt : null, deadline: room.deadline || 0, deadlineIn: room.deadline ? room.deadline - Date.now() : 0,
-      turnOf: cur ? cur.id : null,
+      turnOf: cur ? cur.id : null, tv: !!room.tv,
     });
   });
+  // Modo fiesta: la pantalla grande ve todo, pero no tiene asiento
+  (room.screens || []).forEach(sc => send(sc.ws, {
+    t: 'room', code: room.code, host: false, screen: true, you: null, timer: room.timer, tv: true,
+    seats: room.seats.map(x => ({ name: x.name, bot: x.bot, token: x.look, av: x.av || null, connected: !!x.ws, you: false })),
+    state: s, elapsed: room.startedAt ? Date.now() - room.startedAt : null, deadline: room.deadline || 0, deadlineIn: room.deadline ? room.deadline - Date.now() : 0,
+    turnOf: cur ? cur.id : null,
+  }));
 }
 
 function act(room, a) {
@@ -65,7 +76,7 @@ function act(room, a) {
 }
 
 function allIdle(room) {
-  return room.seats.every(seat => seat.bot || !seat.ws || (seat.idle || 0) >= room.state.seq);
+  return room.seats.every(seat => seat.bot || !seat.ws || (seat.idle || 0) >= room.state.seq) && (room.screens || []).every(sc => (sc.idle || 0) >= room.state.seq);
 }
 
 function schedule(room) {
@@ -94,7 +105,7 @@ function schedule(room) {
 }
 
 wss.on('connection', ws => {
-  let room = null, seatI = -1;
+  let room = null, seatI = -1, screen = null;
   const err = (msg, fatal) => send(ws, { t: 'error', msg, fatal });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
@@ -105,11 +116,29 @@ wss.on('connection', ws => {
       send(ws, { t: 'joined', code: room.code, token: room.seats[0].token });
       return broadcast(room);
     }
+    if (m.t === 'createTv') { // modo fiesta: esta conexión es la pantalla; los celulares se unen como jugadores
+      const tk = token();
+      room = { code: newCode(), seats: [], screens: [], tv: true, state: null, timer: true, lastActive: Date.now(), chat: [] };
+      screen = { ws, token: tk, idle: 0 }; room.screens.push(screen);
+      rooms.set(room.code, room);
+      send(ws, { t: 'joined', code: room.code, token: tk, screen: true });
+      return broadcast(room);
+    }
+    if (m.t === 'rejoinTv') {
+      const r = rooms.get(String(m.code || '').toUpperCase());
+      const sc = r && (r.screens || []).find(x => x.token === m.token);
+      if (!sc) return err('La sala ya no existe.', true);
+      sc.ws = ws; sc.idle = 0; room = r; screen = sc;
+      send(ws, { t: 'joined', code: r.code, token: m.token, screen: true });
+      send(ws, { t: 'chatlog', list: r.chat || [] });
+      if (r.state) schedule(r);
+      return broadcast(r);
+    }
     if (m.t === 'join') {
       const r = rooms.get(String(m.code || '').toUpperCase());
       if (!r) return err('No existe una sala con ese código.');
       if (r.state) return err('Esa partida ya empezó.');
-      if (r.seats.length >= 6) return err('La sala está llena (máximo 6).');
+      if (r.seats.length >= 8) return err('La sala está llena (máximo 8).');
       const name = String(m.name || '').trim().slice(0, 16) || 'Jugador';
       const usedL = new Set(r.seats.map(x => x.look)); r.seats.push({ name, bot: false, token: token(), ws, look: G.TOKENS.find(t => !usedL.has(t)) || 'casco' });
       room = r; seatI = r.seats.length - 1;
@@ -131,13 +160,20 @@ wss.on('connection', ws => {
       return broadcast(r);
     }
     if (!room) return;
-    const isHost = seatI === 0;
+    if (!screen) { seatI = room.seats.findIndex(x => x.ws === ws); if (seatI < 0) return; }
+    const isHost = seatI === 0 && !screen;
+    const isAdmin = isHost || !!screen; // en modo fiesta la pantalla también puede empezar, agregar bots y repetir
+    if (screen) {
+      if (m.t === 'idle') { screen.idle = Math.max(screen.idle || 0, +m.seq || 0); return; }
+      if (!['start', 'addBot', 'kick', 'again', 'leave'].includes(m.t)) return;
+      if (m.t === 'leave') { room.screens = room.screens.filter(x => x !== screen); room = null; screen = null; return; }
+    }
     switch (m.t) {
       case 'addBot':
-        if (isHost && !room.state && room.seats.length < 6) { const used = new Set(room.seats.map(x => x.name)); const usedL = new Set(room.seats.map(x => x.look)); room.seats.push({ name: BOT_NAMES.find(n => !used.has(n)) || 'Bot', bot: true, look: G.TOKENS.find(t => !usedL.has(t)) || 'casco' }); broadcast(room); }
+        if (isAdmin && !room.state && room.seats.length < 8) { const used = new Set(room.seats.map(x => x.name)); const usedL = new Set(room.seats.map(x => x.look)); room.seats.push({ name: BOT_NAMES.find(n => !used.has(n)) || 'Bot', bot: true, look: G.TOKENS.find(t => !usedL.has(t)) || 'casco' }); broadcast(room); }
         break;
       case 'kick':
-        if (isHost && !room.state && m.i > 0 && room.seats[m.i]) {
+        if (isAdmin && !room.state && (m.i > 0 || (screen && m.i >= 0)) && room.seats[m.i]) {
           const [gone] = room.seats.splice(m.i, 1);
           if (gone.ws) { send(gone.ws, { t: 'error', msg: 'Te sacaron de la sala.', fatal: true }); }
           broadcast(room);
@@ -156,13 +192,13 @@ wss.on('connection', ws => {
         break;
       case 'timer': break; // el límite de 2 minutos ahora es fijo
       case 'start':
-        if (isHost && !room.state && room.seats.length >= 2) {
+        if (isAdmin && !room.state && room.seats.length >= 2) {
           room.state = G.newGame({ players: room.seats.map(x => ({ name: x.name, bot: x.bot, token: x.look })), seed: crypto.randomInt(1, 2 ** 31), timer: 120 });
           room.startedAt = Date.now(); schedule(room); broadcast(room);
         }
         break;
       case 'again': // el anfitrión arma otra partida con los mismos asientos
-        if (isHost && room.state && room.state.phase === 'end') {
+        if (isAdmin && room.state && room.state.phase === 'end') {
           room.seats.forEach(x => { if (!x.bot && !x.ws) x.bot = true; }); // quien se fue juega como bot
           room.state = G.newGame({ players: room.seats.map(x => ({ name: x.name, bot: x.bot, token: x.look })), seed: crypto.randomInt(1, 2 ** 31), timer: 120 });
           room.startedAt = Date.now(); schedule(room); broadcast(room);
@@ -181,24 +217,24 @@ wss.on('connection', ws => {
         const text = String(m.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200); if (!text) break;
         const msg = { i: seatI, name: seat.name, text, t: now };
         room.chat = room.chat || []; room.chat.push(msg); if (room.chat.length > 50) room.chat.shift();
-        room.seats.forEach(x => { if (x.ws) send(x.ws, { t: 'chat', msg }); });
+        relay(room, null, { t: 'chat', msg });
         break;
       }
       case 'cer': // ceremonia final: el anfitrión marca el ritmo del podio para todos
-        if (isHost && room.state && room.state.phase === 'end') room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, { t: 'cer', i: m.i, skip: !!m.skip }); });
+        if (isHost && room.state && room.state.phase === 'end') relay(room, ws, { t: 'cer', i: m.i, skip: !!m.skip });
         break;
       case 'tut': // tutorial: el anfitrión marca el ritmo para todos
-        if (isHost && room.state) room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, { t: 'tut', i: +m.i || 0, done: !!m.done }); });
+        if (isHost && room.state) relay(room, ws, { t: 'tut', i: +m.i || 0, done: !!m.done });
         break;
       case 'peek': { // qué está mirando el jugador de turno (tienda, estudiar, acciones con otros)
         if (!room.state) break;
         const cur = room.state.players[room.state.turn]; if (!cur || cur.id !== pidOf(seatI)) break;
         const pk = { t: 'peek', pid: cur.id, what: String(m.what || '').slice(0, 12), item: String(m.item || '').slice(0, 12), target: String(m.target || '').slice(0, 4) };
-        room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, pk); });
+        relay(room, ws, pk);
         break;
       }
       case 'step': // quien tiene el turno avanzó una tarjeta: avanza en todas las pantallas
-        room.seats.forEach((x, j) => { if (j !== seatI && x.ws) send(x.ws, { t: 'step', i: m.i }); });
+        relay(room, ws, { t: 'step', i: m.i });
         break;
       case 'idle': room.seats[seatI] && (room.seats[seatI].idle = Math.max(room.seats[seatI].idle || 0, +m.seq || 0)); break;
       case 'leave':
@@ -213,6 +249,7 @@ wss.on('connection', ws => {
     }
   });
   ws.on('close', () => {
+    if (room && screen) { screen.ws = null; return; }
     if (!room || !room.seats[seatI] || room.seats[seatI].ws !== ws) return;
     room.seats[seatI].ws = null; room.seats[seatI].goneAt = Date.now();
     if (room.state) schedule(room);
@@ -224,7 +261,7 @@ wss.on('connection', ws => {
 setInterval(() => {
   const now = Date.now();
   for (const [code, r] of rooms) {
-    const empty = !r.seats.some(x => x.ws);
+    const empty = !r.seats.some(x => x.ws) && !(r.screens || []).some(x => x.ws);
     if ((empty && now - r.lastActive > 15 * 60e3) || now - r.lastActive > 3 * 3600e3) rooms.delete(code);
   }
 }, 60e3);
